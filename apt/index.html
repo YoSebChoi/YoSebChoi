@@ -219,7 +219,10 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
   /* ===================== state ===================== */
   // the listing history lives only on this phone (aw-state); aw-cfg holds which Naver complexes are ours
   let S = lget("aw-state", null) || T.emptyState();
-  let cfg = Object.assign({ links: {}, hours: 12, notify: true, scheduled: "", daily: true, dailyAt: "09:00" }, lget("aw-cfg", {}));
+  let cfg = Object.assign({ links: {}, hours: 12, notify: false, scheduled: "", daily: true, dailyAt: "09:00" }, lget("aw-cfg", {}));
+  // only the morning summary notifies unless 설정 says otherwise: the change alerts went out at odd hours
+  // (whenever the 12-hourly check ran); the check itself keeps recording quietly
+  if (!cfg.quietV1) { cfg.notify = false; cfg.quietV1 = true; cfg.scheduled = ""; lset("aw-cfg", cfg); }
   let DATA = { complexes: [], trades: [], blog: [], otherNames: [] };
   const saveState = () => { if (!lset("aw-state", S)) toast("저장 공간이 부족해요. 설정에서 기록을 내보내 두세요."); };
   const saveCfg = () => lset("aw-cfg", cfg);
@@ -960,8 +963,8 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
       ${native ? `<h4 style="margin:20px 0 2px">앱을 닫아 둬도 확인</h4>
         <label class="field">확인 간격 (한 번에 단지마다 몇 쪽씩, 몇 초 간격으로 천천히 읽어요)
           <select id="hoursSel">${[[0, "끄기 (앱을 열 때만)"], [6, "6시간마다"], [12, "12시간마다 (추천)"], [24, "하루 한 번"]].map(([v, l]) => `<option value="${v}" ${cfg.hours === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-        <label class="switch small"><input type="checkbox" id="notifyChk" ${cfg.notify ? "checked" : ""}> 매물에 변화가 있으면 알림 받기 (사라짐 · 새 매물 · 가격 내림)</label>
-        <div class="tiny muted">앱을 닫아 둔 동안 확인할 때마다 지난번과 비교해서 알려 줘요. 맨 처음 확인은 기준만 잡아요.</div>
+        <label class="switch small"><input type="checkbox" id="notifyChk" ${cfg.notify ? "checked" : ""}> 변화가 생길 때마다 바로 알림 받기 (꺼 두면 아침 요약만 와요)</label>
+        <div class="tiny muted">앱을 닫아 둔 동안에도 확인해서 지난번과 비교해 기록해요(아래 스위치를 켜면 그때마다 알림도 와요). 맨 처음 확인은 기준만 잡아요.</div>
         <label class="switch small"><input type="checkbox" id="dailyChk" ${cfg.daily ? "checked" : ""}> 매일 아침 요약 알림 (변화가 없어도 단지별 매물 수·최저 호가·변화)</label>
         <label class="field">요약 시간
           <select id="dailyAt">${["07:00", "08:00", "09:00", "10:00", "12:00", "18:00", "21:00"].map(t => `<option ${cfg.dailyAt === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
@@ -1044,6 +1047,8 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
       try {
         await scheduleBackground();
         const r = await ncall("AptNet", "testChange");
+        // the test turns change alerts on in the app; put the setting back (the test run still reports)
+        cfg.scheduled = ""; await scheduleBackground();
         $("#testNote").textContent = "백그라운드 확인을 지금 돌렸어요. 1~3분 안에 「백그라운드 확인 시험」 알림이 와요. 알림에 단지마다 몇 건 읽었는지, 오류가 있었는지 적혀 있어요"
           + (r && r.complexes ? ` (지난 기록에서 단지 ${r.complexes}곳의 한 집씩을 빼 두어서 「새 매물 1」도 잡혀야 해요).` : ".");
         watchWorker(Date.now());
