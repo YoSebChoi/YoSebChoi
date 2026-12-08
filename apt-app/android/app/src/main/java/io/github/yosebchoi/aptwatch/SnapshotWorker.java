@@ -300,10 +300,14 @@ public class SnapshotWorker extends Worker {
             }
             scheduleDaily(ctx);
         }
-        boolean sent = want && notifyChanges(ctx, text);
+        boolean test = text.startsWith("시험 결과");
+        // the morning summary already went out at 9:00 from the last check (DailyAlarm): this fresher one
+        // replaces it without a sound
+        boolean sent = want && notifyChanges(ctx, text, daily && getInputData().getBoolean("quiet", false));
         // what this run did, for 설정 → 백그라운드 확인 (AptNet.workerStatus)
         try {
             prefs.edit().putString("last_run", new JSONObject().put("t", System.currentTimeMillis()).put("jobs", runLog)
+                .put("kind", daily ? "아침 요약" : test ? "시험" : "정기 확인")
                 .put("wanted", want).put("sent", sent).put("enabled", notificationsOn(ctx)).toString()).apply();
         } catch (Exception ignored) {
             // the log is only for 설정
@@ -437,6 +441,11 @@ public class SnapshotWorker extends Worker {
     }
 
     static boolean notifyChanges(Context ctx, String text) {
+        return notifyChanges(ctx, text, false);
+    }
+
+    /** silent: update the notification without a sound (the fresh morning summary after the one sent at 9:00). */
+    static boolean notifyChanges(Context ctx, String text, boolean silent) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "매물 변화", NotificationManager.IMPORTANCE_DEFAULT);
             ch.setDescription("매물이 사라지거나, 새로 올라오거나, 가격이 내렸을 때");
@@ -454,6 +463,8 @@ public class SnapshotWorker extends Worker {
             .setContentText(first)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(test || am ? text.substring(text.indexOf('\n') + 1) : text + "\n사라진 집은 거래됐을 수 있어요. 열어서 확인해 보세요."))
             .setContentIntent(pi)
+            .setOnlyAlertOnce(silent)
+            .setSilent(silent)
             .setAutoCancel(true);
         try {
             NotificationManagerCompat.from(ctx).notify(1, b.build());
