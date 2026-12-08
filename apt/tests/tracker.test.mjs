@@ -205,3 +205,28 @@ test("a confirmation made first-come-first-served moves to the flat the deal fit
   T.matchTrades(st, [deal]);   // stable: nothing new the second time
   assert.equal(st.events.filter(e => e.type === "trade").length, 1);
 });
+
+test("a flat taken down and put up again and again stays one row", () => {
+  const st = T.emptyState();
+  const other = art("2", { flrInfo: "5/25" });
+  let t = t0;
+  T.ingest(st, "111", t, [art("1", { bildNm: "216동", flrInfo: "7/25" }), other]);
+  for (let round = 0; round < 3; round++) {
+    t += 2 * D; T.ingest(st, "111", t, [other]);
+    t += 1 * D; T.ingest(st, "111", t, [other]);          // gone
+    t += 3 * D; T.ingest(st, "111", t, [art("1" + round, { bildNm: "216동", flrInfo: "7/25" }), other]);   // back
+  }
+  t += 2 * D; T.ingest(st, "111", t, [other]);
+  t += 1 * D; T.ingest(st, "111", t, [other]);            // gone once more
+  assert.equal(st.gone.length, 1);
+  assert.equal(st.gone[0].status, "거래 추정");
+  assert.equal(st.gone[0].relists, 3);
+  // rows an earlier version left: merged into one
+  const old = T.emptyState();
+  for (let i = 0; i < 4; i++) old.gone.push({ unit: "u", cx: "111", firstSeen: t0 + i * D, lastSeen: t0 + (i + 1) * D, firstPrice: 100000 + i, lastPrice: 100000, status: i < 3 ? "재등록" : "거래 추정" });
+  T.mergeRelists(old);
+  assert.equal(old.gone.length, 1);
+  assert.equal(old.gone[0].relists, 3);
+  assert.equal(old.gone[0].firstSeen, t0);
+  assert.equal(old.gone[0].firstPrice, 100000);
+});

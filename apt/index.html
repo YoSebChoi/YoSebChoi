@@ -797,7 +797,7 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
           ? `<b class="price" style="font-size:15px">${fmt(g.trade.price)}</b> <span class="tiny muted">실거래 · 호가 ${fmt(g.lastPrice)}</span>`
           : `<b class="price" style="font-size:15px">${fmt(g.lastPrice)}</b> <span class="tiny muted">호가${g.firstPrice && g.lastPrice && g.firstPrice !== g.lastPrice ? ` (처음 ${fmt(g.firstPrice)})` : ""}</span>`}</div>
         <div class="meta">${esc(nameOfNo(g.cx))} ${esc(unitLabel(g))} · ${esc(sizeLabel(g.area, g.supply))}</div>
-        <div class="meta tiny">${g.trade ? `실거래 ${esc(g.trade.date)} ${fmt(g.trade.price)} (${g.trade.floor}층)` : g.status === "재등록" ? `${dshort(g.backAt)} 다시 올라옴` : "실거래 신고를 기다리는 중 (계약 후 30일 안)"}</div></div>
+        <div class="meta tiny">${g.trade ? `실거래 ${esc(g.trade.date)} ${fmt(g.trade.price)} (${g.trade.floor}층)` : g.status === "재등록" ? `${dshort(g.backAt)} 다시 올라옴` : "실거래 신고를 기다리는 중 (계약 후 30일 안)"}${g.relists ? ` · <b>재등록 ${g.relists}번</b>` : ""}</div></div>
       <div class="side"><div>${dshort(g.lastSeen)}</div><div class="muted tiny">${days(g.firstSeen, g.lastSeen)}일 걸림</div></div></div>`).join("");
     el.innerHTML = cxChips(sel, true) +
       `<div class="chips">${[["all", "전체"], ["거래 추정", "거래 추정"], ["실거래 확인", "실거래 확인"], ["재등록", "재등록"]].map(([k, l]) =>
@@ -1229,7 +1229,7 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
       DATA = Object.assign(DATA, await res.json());
     } catch (e) { toast("자료를 불러오지 못했어요"); }
     renderAll();
-    if (native) { T.repairPrices(S); matchTrades(); saveState(); refresh(); setTimeout(checkAppUpdate, 3000); }
+    if (native) { T.repairPrices(S); if (T.mergeRelists) T.mergeRelists(S); matchTrades(); saveState(); refresh(); setTimeout(checkAppUpdate, 3000); }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   })();
   window.__aptwatch = { get S() { return S; }, get cfg() { return cfg; }, refresh };
