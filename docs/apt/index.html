@@ -192,7 +192,7 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
 
 <div id="toast" hidden role="status"></div>
 
-<script src="tracker.js?v=aeda41a1e9"></script>
+<script src="tracker.js?v=291c8b7898"></script>
 <script>
 (() => {
   const $ = s => document.querySelector(s);
@@ -797,7 +797,7 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
           ? `<b class="price" style="font-size:15px">${fmt(g.trade.price)}</b> <span class="tiny muted">실거래 · 호가 ${fmt(g.lastPrice)}</span>`
           : `<b class="price" style="font-size:15px">${fmt(g.lastPrice)}</b> <span class="tiny muted">호가${g.firstPrice && g.lastPrice && g.firstPrice !== g.lastPrice ? ` (처음 ${fmt(g.firstPrice)})` : ""}</span>`}</div>
         <div class="meta">${esc(nameOfNo(g.cx))} ${esc(unitLabel(g))} · ${esc(sizeLabel(g.area, g.supply))}</div>
-        <div class="meta tiny">${g.trade ? `실거래 ${esc(g.trade.date)} ${fmt(g.trade.price)} (${g.trade.floor}층)` : g.status === "재등록" ? `${dshort(g.backAt)} 다시 올라옴` : "실거래 신고를 기다리는 중 (계약 후 30일 안)"}</div></div>
+        <div class="meta tiny">${g.trade ? `실거래 ${esc(g.trade.date)} ${fmt(g.trade.price)} (${g.trade.floor}층)` : g.status === "재등록" ? `${dshort(g.backAt)} 다시 올라옴` : "실거래 신고를 기다리는 중 (계약 후 30일 안)"}${g.relists ? ` · <b>재등록 ${g.relists}번</b>` : ""}</div></div>
       <div class="side"><div>${dshort(g.lastSeen)}</div><div class="muted tiny">${days(g.firstSeen, g.lastSeen)}일 걸림</div></div></div>`).join("");
     el.innerHTML = cxChips(sel, true) +
       `<div class="chips">${[["all", "전체"], ["거래 추정", "거래 추정"], ["실거래 확인", "실거래 확인"], ["재등록", "재등록"]].map(([k, l]) =>
@@ -983,7 +983,7 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
       <label class="field">화면 밝기
         <select id="themeSel">${[["light", "밝게"], ["dark", "어둡게"], ["auto", "폰 설정 따라"]].map(([v, l]) => `<option value="${v}" ${(lget("aw-theme", "light")) === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <h4 style="margin:20px 0 2px">자료</h4>
-      <div class="small muted">실거래 ${esc(DATA.tradesUpdated || "받지 않음")} · 블로그 ${esc(DATA.blogUpdated || "-")} · 화면 버전 26b0c74d38</div>
+      <div class="small muted">실거래 ${esc(DATA.tradesUpdated || "받지 않음")} · 블로그 ${esc(DATA.blogUpdated || "-")} · 화면 버전 5cadffe15d</div>
       ${DATA.otherNames && DATA.otherNames.length ? `<details class="small"><summary>반송동의 다른 단지 이름 (실거래)</summary><div class="tiny muted">우리 단지가 여기 있으면 apt/data/complexes.json의 molit 패턴을 고쳐야 해요: ${DATA.otherNames.map(esc).join(", ")}</div></details>` : ""}
       <p class="tiny muted" style="margin-top:16px">네이버 부동산 매물은 이 폰이 사람이 보는 정도로 천천히 읽고, 어디에도 올리지 않아요. 거래 추정은 추정일 뿐이에요.</p>`;
     b.querySelectorAll("[data-unlink]").forEach(x => x.addEventListener("click", () => { delete cfg.links[x.dataset.unlink]; saveCfg(); renderSettings(); renderAll(); }));
@@ -1215,7 +1215,7 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
   async function freshPage() {
     try {
       const v = (await (await fetch(`version.txt?t=${Date.now()}`, { cache: "no-store" })).text()).trim();
-      if (v && v !== "26b0c74d38" && /^[0-9a-f]{6,}$/.test(v) && new URLSearchParams(location.search).get("v") !== v) {
+      if (v && v !== "5cadffe15d" && /^[0-9a-f]{6,}$/.test(v) && new URLSearchParams(location.search).get("v") !== v) {
         location.replace(`index.html?v=${v}${location.hash}`);
         return true;
       }
@@ -1229,7 +1229,7 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
       DATA = Object.assign(DATA, await res.json());
     } catch (e) { toast("자료를 불러오지 못했어요"); }
     renderAll();
-    if (native) { T.repairPrices(S); matchTrades(); saveState(); refresh(); setTimeout(checkAppUpdate, 3000); }
+    if (native) { T.repairPrices(S); if (T.mergeRelists) T.mergeRelists(S); matchTrades(); saveState(); refresh(); setTimeout(checkAppUpdate, 3000); }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   })();
   window.__aptwatch = { get S() { return S; }, get cfg() { return cfg; }, refresh };

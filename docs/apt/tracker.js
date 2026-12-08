@@ -48,6 +48,26 @@
 
   // prices stored in 원 by a background check before they were converted: back to 만원, and the
   // 「가격 올림/내림」 those made between the two scales (the same price) dropped
+  // rows left by earlier versions, one per time a flat went: one row per flat (the latest), with the
+  // number of times it came back
+  function mergeRelists(st) {
+    const by = new Map();
+    for (const g of st.gone) { if (!by.has(g.cx + "#" + g.unit)) by.set(g.cx + "#" + g.unit, []); by.get(g.cx + "#" + g.unit).push(g); }
+    let n = 0;
+    for (const list of by.values()) {
+      if (list.length < 2) continue;
+      list.sort((a, b) => a.lastSeen - b.lastSeen);
+      const keep = list[list.length - 1];
+      keep.firstSeen = Math.min(...list.map(g => g.firstSeen));
+      keep.firstPrice = list[0].firstPrice ?? keep.firstPrice;
+      keep.relists = Math.max(keep.relists || 0, list.length - 1 + list.slice(0, -1).reduce((a, g) => a + (g.relists || 0), 0));
+      const drop = new Set(list.slice(0, -1));
+      st.gone = st.gone.filter(g => !drop.has(g));
+      n += drop.size;
+    }
+    return n;
+  }
+
   function repairPrices(st) {
     let n = 0;
     const fix = (o, k) => { if (o && o[k] != null && o[k] > 1e6) { o[k] = toManwon(o[k]); n++; } };
@@ -166,6 +186,7 @@
         if (g && g.status !== "실거래 확인") {
           g.status = "재등록";
           g.backAt = ts;
+          g.relists = (g.relists || 0) + 1;
           addEvent(st, { t: ts, type: "back", cx, unit: key, price: minPrice });
           res.back++;
           u = st.units[key] = { key, cx, dong: g.dong, floor: g.floor, floorTotal: g.floorTotal, area: g.area, supply: g.supply, dir: g.dir,
@@ -201,7 +222,16 @@
         // not gone, only one label dropped
         const twin = Object.values(st.units).find(v => v !== u && presentUnits.has(v.key) && sameFlat(u, v));
         if (twin) { delete st.units[key]; continue; }
-        st.gone.push({ unit: key, cx, dong: u.dong, floor: u.floor, floorTotal: u.floorTotal, area: u.area, supply: u.supply, dir: u.dir,
+        // a flat that came back before (its ad expired and was put up again) and goes again: the same row,
+        // not one more; how many times it came back stays on it
+        const prev = st.gone.find(g => g.unit === key && g.status === "재등록");
+        if (prev) {
+          Object.assign(prev, { lastSeen: u.lastSeen, firstMiss: u.firstMiss, lastPrice: u.lastPrice,
+            lastListings: u.lastListings || prev.lastListings || [], status: "거래 추정" });
+          delete prev.backAt;
+          st.gone.splice(st.gone.indexOf(prev), 1);
+          st.gone.push(prev);
+        } else st.gone.push({ unit: key, cx, dong: u.dong, floor: u.floor, floorTotal: u.floorTotal, area: u.area, supply: u.supply, dir: u.dir,
           firstSeen: u.firstSeen, lastSeen: u.lastSeen, firstMiss: u.firstMiss, firstPrice: u.firstPrice, lastPrice: u.lastPrice,
           lastListings: u.lastListings || [], status: "거래 추정" });
         addEvent(st, { t: ts, type: "gone", cx, unit: key, price: u.lastPrice, lastSeen: u.lastSeen });
@@ -379,6 +409,6 @@
   // a trade's id: the fields that make it one deal
   const tradeId = t => [t.cx, t.date, t.area, t.floor, t.price, t.dong || ""].join("|");
 
-  return { emptyState, ingest, recordFailure, matchTrades, repairPrices, normalizeArticle, parseFloor, parseHanPrice, formatPrice,
+  return { emptyState, ingest, recordFailure, matchTrades, repairPrices, mergeRelists, normalizeArticle, parseFloor, parseHanPrice, formatPrice,
     floorFits, floorsMeet, sameFlat, nearTrades, tradeId, dayOf, unitKey, HOUR, DAY };
 });
