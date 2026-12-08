@@ -986,7 +986,7 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
       <label class="field">화면 밝기
         <select id="themeSel">${[["light", "밝게"], ["dark", "어둡게"], ["auto", "폰 설정 따라"]].map(([v, l]) => `<option value="${v}" ${(lget("aw-theme", "light")) === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <h4 style="margin:20px 0 2px">자료</h4>
-      <div class="small muted">실거래 ${esc(DATA.tradesUpdated || "받지 않음")} · 블로그 ${esc(DATA.blogUpdated || "-")} · 화면 버전 dba68fb336</div>
+      <div class="small muted">실거래 ${esc(DATA.tradesUpdated || "받지 않음")} · 블로그 ${esc(DATA.blogUpdated || "-")} · 화면 버전 fec82fc1dd</div>
       ${DATA.otherNames && DATA.otherNames.length ? `<details class="small"><summary>반송동의 다른 단지 이름 (실거래)</summary><div class="tiny muted">우리 단지가 여기 있으면 apt/data/complexes.json의 molit 패턴을 고쳐야 해요: ${DATA.otherNames.map(esc).join(", ")}</div></details>` : ""}
       <p class="tiny muted" style="margin-top:16px">네이버 부동산 매물은 이 폰이 사람이 보는 정도로 천천히 읽고, 어디에도 올리지 않아요. 거래 추정은 추정일 뿐이에요.</p>`;
     b.querySelectorAll("[data-unlink]").forEach(x => x.addEventListener("click", () => { delete cfg.links[x.dataset.unlink]; saveCfg(); renderSettings(); renderAll(); }));
@@ -1065,9 +1065,12 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
     const el = $("#dailyState"); if (!el || !dailyState) return;
     const d = dailyState, when = d.next ? new Date(d.next) : null;
     const day = when ? (when.toDateString() === new Date().toDateString() ? "오늘" : "내일") : "";
-    el.innerHTML = (cfg.daily && when ? `다음 요약: ${day} ${when.toTimeString().slice(0, 5)}${d.exact ? "" : " 무렵"}` : "아침 요약 꺼짐") +
+    el.innerHTML = (!cfg.daily ? `<span class="up">아침 요약이 꺼져 있어요</span> <button class="btn ghost small" id="dailyOnBtn">켜기</button>`
+        : when ? `다음 요약: ${day} ${when.toTimeString().slice(0, 5)}${d.exact ? "" : " 무렵"}` : "다음 요약을 예약하는 중…") +
       (cfg.daily && !d.battery ? `<br><span class="up">배터리 최적화가 켜져 있어 늦게 올 수 있어요</span> <button class="btn ghost small" id="powerBtn">최적화에서 빼기</button>` : "") +
       (cfg.daily && !d.exact ? `<br><span class="up">정확한 시간 알람이 꺼져 있어요</span> <button class="btn ghost small" id="alarmBtn">알람 허용</button>` : "");
+    const on = $("#dailyOnBtn");
+    if (on) on.onclick = async () => { cfg.daily = true; saveCfg(); const c = $("#dailyChk"); if (c) c.checked = true; await scheduleBackground(); showDailyState(); toast(`매일 ${cfg.dailyAt}에 요약을 보내요`); };
     const p = $("#powerBtn"), a = $("#alarmBtn");
     if (p) p.onclick = async () => { await ncall("AptNet", "askPower", { what: "battery" }); setTimeout(async () => { await scheduleBackground(); showDailyState(); }, 5000); };
     if (a) a.onclick = async () => { await ncall("AptNet", "askPower", { what: "alarm" }); setTimeout(async () => { await scheduleBackground(); showDailyState(); }, 5000); };
@@ -1089,7 +1092,8 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
       const w = await ncall("AptNet", "workerStatus"), l = w.last || {};
       if (!l.t) { el.textContent = w.start ? `백그라운드 확인: ${ago(w.start)} 시작, 아직 끝난 기록이 없어요` : "백그라운드 확인: 아직 한 번도 안 돌았어요"; return w; }
       const jobs = (l.jobs || []).map(j => `${esc(j.name)} ${j.ok ? `${j.count}건${j.change ? " · " + esc(j.change) : ""}` : `<span class="up">오류 ${esc(j.err)}</span>`}`).join(" / ");
-      el.innerHTML = `백그라운드 확인: ${ago(l.t)} · ${jobs || "단지 없음"} · ${l.sent ? "알림 보냄" : l.wanted ? '<span class="up">알림을 못 보냈어요</span>' : "알림 없음(변화 없음)"}`;
+      const at = new Date(l.t).toTimeString().slice(0, 5);
+      el.innerHTML = `백그라운드 확인: ${at} (${ago(l.t)})${l.kind ? ` · <b>${esc(l.kind)}</b>` : ""} · ${jobs || "단지 없음"} · ${l.sent ? "알림 보냄" : l.wanted ? '<span class="up">알림을 못 보냈어요</span>' : "알림 없음"}`;
       return w;
     } catch (e) { el.textContent = ""; return null; }
   }
@@ -1220,7 +1224,7 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
   async function freshPage() {
     try {
       const v = (await (await fetch(`version.txt?t=${Date.now()}`, { cache: "no-store" })).text()).trim();
-      if (v && v !== "dba68fb336" && /^[0-9a-f]{6,}$/.test(v) && new URLSearchParams(location.search).get("v") !== v) {
+      if (v && v !== "fec82fc1dd" && /^[0-9a-f]{6,}$/.test(v) && new URLSearchParams(location.search).get("v") !== v) {
         location.replace(`index.html?v=${v}${location.hash}`);
         return true;
       }
