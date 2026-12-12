@@ -971,20 +971,32 @@ dialog#surveyDlg { max-height: 94vh; }
   let survey = lget("aw-survey", { links: {}, last: null });
   const saveSurvey = () => lset("aw-survey", survey);
 
-  // m.land's region list: 시·도 → 구 → 동, each with its map centre
+  // m.land's region list: 구 → 동, each with its map centre. The 구 codes are fixed (법정동 코드), so the
+  // 시·도 names (「인천광역시」 or 「인천시」…) never need matching; the field names vary, so names and
+  // coordinates are found by value
+  const GU_CODES = { "부평구": "2823700000", "연수구": "2818500000" };
+  const strVals = o => Object.values(o || {}).filter(v => typeof v === "string");
+  const coordOf = o => {
+    const nums = Object.entries(o || {}).map(([k, v]) => [k, parseFloat(v)]).filter(([, v]) => isFinite(v));
+    const lat = nums.find(([k, v]) => v > 33 && v < 39 && /y|lat/i.test(k)) || nums.find(([, v]) => v > 33 && v < 39);
+    const lng = nums.find(([k, v]) => v > 124 && v < 132 && /x|lon|lng/i.test(k)) || nums.find(([, v]) => v > 124 && v < 132);
+    return lat && lng ? { lat: lat[1], lng: lng[1] } : null;
+  };
+  const codeOf = o => Object.entries(o || {}).map(([, v]) => String(v)).find(v => /^\d{10}$/.test(v));
   async function regionCenter(path) {
-    let code = "0000000000", node = null;
-    for (const name of path) {
+    const gu = path.find(n => GU_CODES[n]);
+    let code = GU_CODES[gu], node = null;
+    for (const name of path.slice(path.indexOf(gu) + 1)) {
       const j = await netJson(`https://m.land.naver.com/map/getRegionList?cortarNo=${code}`);
       const list = j?.result?.list || j?.list || j?.regionList || [];
-      const pick = list.find(x => (x.CortarNm || x.cortarNm || x.cortarName) === name);
-      if (!pick) throw new Error(`지역 「${name}」을 찾지 못했어요 (답: ${shapeOf(j)})`);
-      code = pick.CortarNo || pick.cortarNo; node = pick;
+      const pick = list.find(x => strVals(x).some(v => v.trim() === name)) || list.find(x => strVals(x).some(v => v.includes(name)));
+      if (!pick) throw new Error(`지역 「${name}」을 찾지 못했어요 (목록: ${list.slice(0, 8).map(x => strVals(x).find(v => /[가-힣]/.test(v)) || shapeOf(x)).join(", ") || shapeOf(j)})`);
+      code = codeOf(pick) || code; node = pick;
       await sleep(700 + Math.random() * 600);
     }
-    const lat = +(node.MapYCrdn || node.mapYCrdn || node.centerLat), lng = +(node.MapXCrdn || node.mapXCrdn || node.centerLon);
-    if (!(lat && lng)) throw new Error(`「${path.at(-1)}」의 위치가 답에 없어요 (${shapeOf(node)})`);
-    return { lat, lng };
+    const c = coordOf(node);
+    if (!c) throw new Error(`「${path.at(-1)}」의 위치가 답에 없어요 (${shapeOf(node)})`);
+    return c;
   }
 
   // the complex in its 동: the 동's map box, then smaller boxes when Naver's 20-complex cap hides it

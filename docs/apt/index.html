@@ -971,20 +971,32 @@ dialog#surveyDlg { max-height: 94vh; }
   let survey = lget("aw-survey", { links: {}, last: null });
   const saveSurvey = () => lset("aw-survey", survey);
 
-  // m.land's region list: 시·도 → 구 → 동, each with its map centre
+  // m.land's region list: 구 → 동, each with its map centre. The 구 codes are fixed (법정동 코드), so the
+  // 시·도 names (「인천광역시」 or 「인천시」…) never need matching; the field names vary, so names and
+  // coordinates are found by value
+  const GU_CODES = { "부평구": "2823700000", "연수구": "2818500000" };
+  const strVals = o => Object.values(o || {}).filter(v => typeof v === "string");
+  const coordOf = o => {
+    const nums = Object.entries(o || {}).map(([k, v]) => [k, parseFloat(v)]).filter(([, v]) => isFinite(v));
+    const lat = nums.find(([k, v]) => v > 33 && v < 39 && /y|lat/i.test(k)) || nums.find(([, v]) => v > 33 && v < 39);
+    const lng = nums.find(([k, v]) => v > 124 && v < 132 && /x|lon|lng/i.test(k)) || nums.find(([, v]) => v > 124 && v < 132);
+    return lat && lng ? { lat: lat[1], lng: lng[1] } : null;
+  };
+  const codeOf = o => Object.entries(o || {}).map(([, v]) => String(v)).find(v => /^\d{10}$/.test(v));
   async function regionCenter(path) {
-    let code = "0000000000", node = null;
-    for (const name of path) {
+    const gu = path.find(n => GU_CODES[n]);
+    let code = GU_CODES[gu], node = null;
+    for (const name of path.slice(path.indexOf(gu) + 1)) {
       const j = await netJson(`https://m.land.naver.com/map/getRegionList?cortarNo=${code}`);
       const list = j?.result?.list || j?.list || j?.regionList || [];
-      const pick = list.find(x => (x.CortarNm || x.cortarNm || x.cortarName) === name);
-      if (!pick) throw new Error(`지역 「${name}」을 찾지 못했어요 (답: ${shapeOf(j)})`);
-      code = pick.CortarNo || pick.cortarNo; node = pick;
+      const pick = list.find(x => strVals(x).some(v => v.trim() === name)) || list.find(x => strVals(x).some(v => v.includes(name)));
+      if (!pick) throw new Error(`지역 「${name}」을 찾지 못했어요 (목록: ${list.slice(0, 8).map(x => strVals(x).find(v => /[가-힣]/.test(v)) || shapeOf(x)).join(", ") || shapeOf(j)})`);
+      code = codeOf(pick) || code; node = pick;
       await sleep(700 + Math.random() * 600);
     }
-    const lat = +(node.MapYCrdn || node.mapYCrdn || node.centerLat), lng = +(node.MapXCrdn || node.mapXCrdn || node.centerLon);
-    if (!(lat && lng)) throw new Error(`「${path.at(-1)}」의 위치가 답에 없어요 (${shapeOf(node)})`);
-    return { lat, lng };
+    const c = coordOf(node);
+    if (!c) throw new Error(`「${path.at(-1)}」의 위치가 답에 없어요 (${shapeOf(node)})`);
+    return c;
   }
 
   // the complex in its 동: the 동's map box, then smaller boxes when Naver's 20-complex cap hides it
@@ -1208,7 +1220,7 @@ dialog#surveyDlg { max-height: 94vh; }
       <label class="field">화면 밝기
         <select id="themeSel">${[["light", "밝게"], ["dark", "어둡게"], ["auto", "폰 설정 따라"]].map(([v, l]) => `<option value="${v}" ${(lget("aw-theme", "light")) === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <h4 style="margin:20px 0 2px">자료</h4>
-      <div class="small muted">실거래 ${esc(DATA.tradesUpdated || "받지 않음")} · 블로그 ${esc(DATA.blogUpdated || "-")} · 화면 버전 02efc5ea3c</div>
+      <div class="small muted">실거래 ${esc(DATA.tradesUpdated || "받지 않음")} · 블로그 ${esc(DATA.blogUpdated || "-")} · 화면 버전 3ba0ed02e3</div>
       ${DATA.otherNames && DATA.otherNames.length ? `<details class="small"><summary>반송동의 다른 단지 이름 (실거래)</summary><div class="tiny muted">우리 단지가 여기 있으면 apt/data/complexes.json의 molit 패턴을 고쳐야 해요: ${DATA.otherNames.map(esc).join(", ")}</div></details>` : ""}
       <p class="tiny muted" style="margin-top:16px">네이버 부동산 매물은 이 폰이 사람이 보는 정도로 천천히 읽고, 어디에도 올리지 않아요. 거래 추정은 추정일 뿐이에요.</p>`;
     b.querySelectorAll("[data-unlink]").forEach(x => x.addEventListener("click", () => { delete cfg.links[x.dataset.unlink]; saveCfg(); renderSettings(); renderAll(); }));
@@ -1446,7 +1458,7 @@ dialog#surveyDlg { max-height: 94vh; }
   async function freshPage() {
     try {
       const v = (await (await fetch(`version.txt?t=${Date.now()}`, { cache: "no-store" })).text()).trim();
-      if (v && v !== "02efc5ea3c" && /^[0-9a-f]{6,}$/.test(v) && new URLSearchParams(location.search).get("v") !== v) {
+      if (v && v !== "3ba0ed02e3" && /^[0-9a-f]{6,}$/.test(v) && new URLSearchParams(location.search).get("v") !== v) {
         location.replace(`index.html?v=${v}${location.hash}`);
         return true;
       }
