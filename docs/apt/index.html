@@ -964,6 +964,17 @@ dialog#surveyDlg { max-height: 94vh; }
     { id: "punglim2", name: "풍림2차", region: ["인천광역시", "연수구", "동춘동"], match: "풍림.*2", area: [55, 63], note: "재건축 선도지구" },
     { id: "hyundai2", name: "현대2차", region: ["인천광역시", "부평구", "산곡동"], match: "현대.*2", area: [55, 63], note: "1,496세대, 1987년" },
     { id: "tteuran1", name: "뜨란채주공1단지", region: ["인천광역시", "부평구", "십정동"], match: "뜨란채.*1|뜨란채1", area: [55, 63], note: "920세대, 2005년" },
+    // 최근 실거래(59㎡ 안팎, 3층 이상, 3.2억 이하)가 많은 단지
+    { id: "bugae7", name: "부개주공7단지", region: ["인천광역시", "부평구", "부개동"], match: "부개.*7", area: [55, 63], note: "1998년 · 최근 11건 중간 3.15억" },
+    { id: "samsan4", name: "삼산주공미래타운4단지", region: ["인천광역시", "부평구", "삼산동"], match: "미래타운\\s*4|미래타운4", area: [55, 63], note: "2000년 · 최근 13건 중간 2.85억" },
+    { id: "ilsin", name: "일신주공", region: ["인천광역시", "부평구", "일신동"], match: "일신.*주공|일신주공", area: [55, 63], note: "1995년 · 최근 14건 중간 2.45억" },
+    { id: "gyeongnam4", name: "경남4차", region: ["인천광역시", "부평구", "산곡동"], match: "경남.*4", area: [55, 63], note: "1994년 · 최근 12건 중간 2.33억" },
+    { id: "dongam", name: "동암신동아", region: ["인천광역시", "부평구", "십정동"], match: "신동아", area: [55, 63], note: "2000년 · 동암역 · 최근 13건 중간 2.6억" },
+    { id: "dodori_db", name: "도두리마을동보", region: ["인천광역시", "계양구", "작전동"], match: "도두리.*동보|동보.*도두리", area: [55, 63], note: "1996년 · 최근 19건 중간 2.9억" },
+    { id: "dodori_dd", name: "도두리마을대동", region: ["인천광역시", "계양구", "작전동"], match: "도두리.*대동|대동.*도두리", area: [55, 63], note: "1997년 · 최근 18건 중간 2.92억" },
+    { id: "hak_hj", name: "학마을한진", region: ["인천광역시", "계양구", "병방동"], match: "학마을.*한진|한진.*학마을", area: [55, 63], note: "1998년 · 최근 12건 중간 2.6억" },
+    { id: "hak_sw", name: "학마을서원", region: ["인천광역시", "계양구", "병방동"], match: "학마을.*서원|서원.*학마을", area: [55, 63], note: "1997년 · 최근 10건 중간 2.9억" },
+    { id: "nh_punglim", name: "논현풍림", region: ["인천광역시", "남동구", "논현동"], match: "풍림", area: [55, 63], note: "2000년 · 최근 20건 중간 2.52억" },
   ];
   const SURVEY_MAX = 30000;   // 3억 (만원)
   const TENANT_RE = /세\s*(안고|끼고|낀)|전세\s*(안고|끼고|낀|승계)|갭\s*투자|보증금\s*승계|임대\s*승계|세입자\s*(있|거주|승계)|임차인\s*(있|거주)|월세\s*(안고|끼고)/;
@@ -974,7 +985,7 @@ dialog#surveyDlg { max-height: 94vh; }
   // m.land's region list: 구 → 동, each with its map centre. The 구 codes are fixed (법정동 코드), so the
   // 시·도 names (「인천광역시」 or 「인천시」…) never need matching; the field names vary, so names and
   // coordinates are found by value
-  const GU_CODES = { "부평구": "2823700000", "연수구": "2818500000" };
+  const GU_CODES = { "부평구": "2823700000", "연수구": "2818500000", "계양구": "2824500000", "남동구": "2820000000" };
   const strVals = o => Object.values(o || {}).filter(v => typeof v === "string");
   const coordOf = o => {
     const nums = Object.entries(o || {}).map(([k, v]) => [k, parseFloat(v)]).filter(([, v]) => isFinite(v));
@@ -1220,7 +1231,7 @@ dialog#surveyDlg { max-height: 94vh; }
       <label class="field">화면 밝기
         <select id="themeSel">${[["light", "밝게"], ["dark", "어둡게"], ["auto", "폰 설정 따라"]].map(([v, l]) => `<option value="${v}" ${(lget("aw-theme", "light")) === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <h4 style="margin:20px 0 2px">자료</h4>
-      <div class="small muted">실거래 ${esc(DATA.tradesUpdated || "받지 않음")} · 블로그 ${esc(DATA.blogUpdated || "-")} · 화면 버전 6f4dfc4a16</div>
+      <div class="small muted">실거래 ${esc(DATA.tradesUpdated || "받지 않음")} · 블로그 ${esc(DATA.blogUpdated || "-")} · 화면 버전 14ca319ef6</div>
       ${DATA.otherNames && DATA.otherNames.length ? `<details class="small"><summary>반송동의 다른 단지 이름 (실거래)</summary><div class="tiny muted">우리 단지가 여기 있으면 apt/data/complexes.json의 molit 패턴을 고쳐야 해요: ${DATA.otherNames.map(esc).join(", ")}</div></details>` : ""}
       <p class="tiny muted" style="margin-top:16px">네이버 부동산 매물은 이 폰이 사람이 보는 정도로 천천히 읽고, 어디에도 올리지 않아요. 거래 추정은 추정일 뿐이에요.</p>`;
     b.querySelectorAll("[data-unlink]").forEach(x => x.addEventListener("click", () => { delete cfg.links[x.dataset.unlink]; saveCfg(); renderSettings(); renderAll(); }));
@@ -1458,7 +1469,7 @@ dialog#surveyDlg { max-height: 94vh; }
   async function freshPage() {
     try {
       const v = (await (await fetch(`version.txt?t=${Date.now()}`, { cache: "no-store" })).text()).trim();
-      if (v && v !== "6f4dfc4a16" && /^[0-9a-f]{6,}$/.test(v) && new URLSearchParams(location.search).get("v") !== v) {
+      if (v && v !== "14ca319ef6" && /^[0-9a-f]{6,}$/.test(v) && new URLSearchParams(location.search).get("v") !== v) {
         location.replace(`index.html?v=${v}${location.hash}`);
         return true;
       }
