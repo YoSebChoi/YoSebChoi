@@ -180,6 +180,62 @@ const browser = await chromium.launch();
   await page.close();
 }
 
+// 8. 다른 단지 매물 조사: finds each complex through the region list and the map, reads its listings,
+//    keeps 3억 이하 · 59㎡ · 3층 이상 · 세입자 없음, and writes the report
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.on("pageerror", e => fail.push("survey: page error: " + e.message));
+  page.on("dialog", d => d.dismiss());
+  await page.addInitScript(() => {
+    localStorage.setItem("aw-cfg", JSON.stringify({ links: { kcc: { no: "1001", name: "KCC", src: "fin" } }, hours: 12, notify: false, quietV1: true, askedNotify: true }));
+    const regions = { "0000000000": [["2800000000", "인천광역시"]], "2800000000": [["2823700000", "부평구"], ["2818500000", "연수구"]],
+      "2823700000": [["2823710600", "부개동"], ["2823710500", "삼산동"], ["2823710100", "부평동"], ["2823710300", "산곡동"], ["2823710200", "십정동"]],
+      "2818500000": [["2818510600", "동춘동"]] };
+    const names = ["부개주공3단지", "삼산주공미래타운1단지", "대림1차", "삼산주공미래타운3단지", "풍림2차", "현대2차", "뜨란채주공1단지"];
+    const flat = (no, dong, floor, price, area, desc) => ({ representativeArticleInfo: { articleNumber: no, dongName: dong, articleDetail: { floorInfo: floor, direction: "SS", articleFeatureDescription: desc },
+      spaceInfo: { exclusiveSpace: area, supplySpace: area * 1.3 }, priceInfo: { dealPrice: price * 10000 }, brokerInfo: { brokerageName: "공인" + no } } });
+    const AptNet = {
+      async get({ url }) {
+        const u = new URL(url);
+        if (u.pathname.includes("getRegionList")) {
+          const list = (regions[u.searchParams.get("cortarNo")] || []).map(([c, n]) => ({ CortarNo: c, CortarNm: n, MapXCrdn: "126.73", MapYCrdn: "37.49" }));
+          return { status: 200, body: JSON.stringify({ result: { list } }) };
+        }
+        if (u.pathname.includes("complexList")) return { status: 200, body: JSON.stringify({ result: names.map((n, i) => ({ hscpNo: String(500 + i), hscpNm: n })) }) };
+        return { status: 200, body: "<html></html>" };
+      },
+      async request({ body }) {
+        const no = +body.complexNumber, big = no === 502;
+        const a = big ? 76.5 : 59.9;
+        const list = [flat(no + "a", "302", "고/15", 30000, a, "시야 탁트인 집, 이사일 협의"), flat(no + "b", "303", "1/15", 29000, a, "급매"),
+          flat(no + "c", "308", "7/15", 29500, a, "세안고 투자용"), flat(no + "d", "305", "중/15", 32500, a, "입주가능 올수리")];
+        return { status: 200, body: JSON.stringify({ isSuccess: true, result: { list, hasNextPage: false } }) };
+      },
+      async schedule() {}, async collect() { return { snapshots: [] }; }, async daily() { return {}; },
+    };
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { AptNet, App: { addListener() {}, getInfo: async () => ({ build: "999" }) } } };
+  });
+  await page.goto("http://localhost:8766/apt/", { waitUntil: "networkidle" });
+  await page.click("#tab-home");
+  await page.click("#openSurvey");
+  await page.click("#surveyRun");
+  await page.waitForSelector("#surveyShare", { timeout: 180000 }).catch(() => {});
+  const last = await page.evaluate(() => JSON.parse(localStorage.getItem("aw-survey")).last);
+  if (!last || last.results.length !== 7) fail.push("survey: no report for the 7 complexes");
+  else {
+    const errs = last.results.filter(r => r.err);
+    if (errs.length) fail.push("survey: " + errs.map(r => `${r.name}: ${r.err}`).join(" / "));
+    const r = last.results[0];
+    const ok = (r.rows || []).filter(x => x.pass);
+    if (ok.length !== 1 || ok[0].dong !== "302") fail.push("survey: 부개주공3단지 should keep only 302동 고층 3억: " + JSON.stringify((r.rows || []).map(x => [x.dong, x.floor, x.price, x.why])));
+    if (ok[0] && ok[0].move !== "입주 가능") fail.push("survey: 이사일 협의 should read as 입주 가능");
+    const c = r.rows.find(x => x.dong === "308");
+    if (!c || !c.why.includes("세입자")) fail.push("survey: 세안고 not excluded");
+  }
+  await page.screenshot({ path: new URL("./app-survey.png", import.meta.url).pathname, fullPage: true });
+  await page.close();
+}
+
 // 7. a 거래 추정 flat with no deal near it opens, with 비슷한 실거래 (the phone could not open one)
 {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
