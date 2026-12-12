@@ -132,6 +132,12 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; }
 .list-plain { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }
+.tbl { overflow-x: auto; }
+.tbl table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.tbl th, .tbl td { border-bottom: 1px solid var(--rule); padding: 6px 4px; text-align: left; vertical-align: top; white-space: nowrap; }
+.tbl td:nth-child(5) { white-space: normal; min-width: 140px; }
+.tbl tr.out td { color: var(--muted); }
+dialog#surveyDlg { max-height: 94vh; }
 .list-plain li { margin: 3px 0; }
 </style>
 </head>
@@ -175,6 +181,11 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
 </nav>
 
 <dialog id="unitDlg"><div class="head"><h3 id="unitTitle"></h3><button class="icon-btn" data-close aria-label="닫기">✕</button></div><div class="body" id="unitBody"></div></dialog>
+
+<dialog id="surveyDlg">
+  <div class="head"><h3>다른 단지 매물 조사</h3><button class="icon-btn" data-close aria-label="닫기">✕</button></div>
+  <div class="body" id="surveyBody"></div>
+</dialog>
 
 <dialog id="settingsDlg">
   <div class="head"><h3>설정</h3><button class="icon-btn" data-close aria-label="닫기">✕</button></div>
@@ -709,9 +720,12 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
       ${recent.length ? recent.map(t => tradeRow(t, matchedTrades())).join("") : `<div class="empty">${DATA.tradeMonths && DATA.tradeMonths.length ? "최근 거래가 없어요" : "실거래 자료를 아직 받지 않았어요 (저장소 Secret MOLIT_KEY 필요)"}</div>`}</div>`;
     const posts = DATA.blog.filter(p => p.deal && p.cx.includes(m && m.key)).slice(0, 3);
     if (posts.length) h += `<div class="card"><h2>블로그에서<button class="more" data-go="news">더 보기</button></h2>${posts.map(postRow).join("")}</div>`;
+    h += `<div class="card"><h2>다른 단지 매물 조사<button class="more" id="openSurvey">열기</button></h2>
+      <div class="small muted">인천 후보 ${SURVEY_PRESETS.length}곳: 3억 이하 · 59㎡ · 3층 이상 · 세안고 제외${survey.last ? ` · 마지막 조사 ${ago(Date.parse(survey.last.at))}` : ""}</div></div>`;
     el.innerHTML = h;
     el.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.go)));
     el.querySelectorAll("[data-unit]").forEach(r => r.addEventListener("click", () => openUnit(r.dataset.unit)));
+    const os = $("#openSurvey"); if (os) os.onclick = () => { renderSurvey(); $("#surveyDlg").showModal(); };
   }
 
   function renderList() {
@@ -936,6 +950,214 @@ label.field input, label.field select { display: block; width: 100%; margin-top:
       <div class="tiny muted">네이버 블로그 검색 (${esc(DATA.blogUpdated || "-")}) · 제목과 링크만 모아요.</div>`;
     bindChips(el, "nk", v => { newsKey = v; renderNews(); });
     $("#newsDeal").addEventListener("change", e => { newsDeal = e.target.checked; renderNews(); });
+  }
+
+  /* ===================== 다른 단지 매물 조사 (survey) ===================== */
+  // One-off research for complexes elsewhere (first use: candidate complexes in 인천): read each
+  // complex's 매매 listings from the phone, keep those that pass the buyer's rules, and write a report to
+  // share. Like the tracker, the listings stay on this phone.
+  const SURVEY_PRESETS = [
+    { id: "bugae3", name: "부개주공3단지", region: ["인천광역시", "부평구", "부개동"], match: "부개.*주공.*3|부개주공3", area: [55, 63], note: "1,724세대, 1996년" },
+    { id: "samsan1", name: "삼산주공미래타운1단지", region: ["인천광역시", "부평구", "삼산동"], match: "미래타운\\s*1|미래타운1", area: [55, 63], note: "608세대, 2000년" },
+    { id: "daerim1", name: "대림1차", region: ["인천광역시", "부평구", "부평동"], match: "대림\\s*1|대림1|대림$", area: [72, 80], note: "1,470세대, 1989년 · 전용 76㎡" },
+    { id: "samsan3", name: "삼산주공미래타운3단지", region: ["인천광역시", "부평구", "삼산동"], match: "미래타운\\s*3|미래타운3", area: [55, 63], note: "946세대, 2000년" },
+    { id: "punglim2", name: "풍림2차", region: ["인천광역시", "연수구", "동춘동"], match: "풍림.*2", area: [55, 63], note: "재건축 선도지구" },
+    { id: "hyundai2", name: "현대2차", region: ["인천광역시", "부평구", "산곡동"], match: "현대.*2", area: [55, 63], note: "1,496세대, 1987년" },
+    { id: "tteuran1", name: "뜨란채주공1단지", region: ["인천광역시", "부평구", "십정동"], match: "뜨란채.*1|뜨란채1", area: [55, 63], note: "920세대, 2005년" },
+  ];
+  const SURVEY_MAX = 30000;   // 3억 (만원)
+  const TENANT_RE = /세\s*(안고|끼고|낀)|전세\s*(안고|끼고|낀|승계)|갭\s*투자|보증금\s*승계|임대\s*승계|세입자\s*(있|거주|승계)|임차인\s*(있|거주)|월세\s*(안고|끼고)/;
+  const READY_RE = /입주\s*(가능|협의)|즉시\s*입주|즉입|바로\s*입주|공실|주인\s*거주|집주인\s*거주|이사\s*(날짜\s*)?협의|이사일\s*협의|입주일\s*협의/;
+  let survey = lget("aw-survey", { links: {}, last: null });
+  const saveSurvey = () => lset("aw-survey", survey);
+
+  // m.land's region list: 시·도 → 구 → 동, each with its map centre
+  async function regionCenter(path) {
+    let code = "0000000000", node = null;
+    for (const name of path) {
+      const j = await netJson(`https://m.land.naver.com/map/getRegionList?cortarNo=${code}`);
+      const list = j?.result?.list || j?.list || j?.regionList || [];
+      const pick = list.find(x => (x.CortarNm || x.cortarNm || x.cortarName) === name);
+      if (!pick) throw new Error(`지역 「${name}」을 찾지 못했어요 (답: ${shapeOf(j)})`);
+      code = pick.CortarNo || pick.cortarNo; node = pick;
+      await sleep(700 + Math.random() * 600);
+    }
+    const lat = +(node.MapYCrdn || node.mapYCrdn || node.centerLat), lng = +(node.MapXCrdn || node.mapXCrdn || node.centerLon);
+    if (!(lat && lng)) throw new Error(`「${path.at(-1)}」의 위치가 답에 없어요 (${shapeOf(node)})`);
+    return { lat, lng };
+  }
+
+  // the complex in its 동: the 동's map box, then smaller boxes when Naver's 20-complex cap hides it
+  async function findSurveyComplex(p) {
+    const c = await regionCenter(p.region), re = new RegExp(p.match), seen = new Map();
+    const look = list => { list.forEach(f => seen.set(f.no, f)); return [...seen.values()].filter(f => re.test(f.name.replace(/\s+/g, ""))); };
+    let hits = look(await discoverBox(c, 0.01));
+    for (const dy of [0, -0.006, 0.006]) for (const dx of [0, -0.006, 0.006]) {
+      if (hits.length) break;
+      await sleep(900 + Math.random() * 700);
+      hits = look(await discoverBox({ lat: c.lat + dy, lng: c.lng + dx }, 0.004));
+    }
+    if (!hits.length) throw new Error(`「${p.name}」을 못 찾았어요. 주변 단지: ${[...seen.values()].slice(0, 6).map(f => f.name).join(", ")}`);
+    return hits;
+  }
+
+  function floorOk(flr) {
+    const f = String(flr || "").split("/")[0].trim();
+    if (/^\d+$/.test(f)) return +f >= 3;
+    if (f === "저") return false;
+    if (f === "중" || f === "고") return true;
+    return null;   // unknown
+  }
+  function repairOf(text) {
+    if (/올\s*수리|올\s*리모델링|전체\s*(수리|리모델링)|풀\s*리모델링|올인테리어/.test(text)) return "올수리";
+    if (/리모델링|인테리어|수리\s*(완료|됨|된)|부분\s*수리|욕실\s*수리|주방\s*수리|샷시|새시|확장/.test(text)) return "부분 수리";
+    if (/기본\s*형|기본\s*상태|수리\s*필요|수리\s*요/.test(text)) return "기본형";
+    return "설명 없음";
+  }
+
+  // all listings of one complex → one row per flat (agents' copies together), with why it is in or out
+  function surveyRows(p, arts) {
+    const flats = new Map();
+    for (const a of arts) {
+      const n = T.normalizeArticle(a, "s");
+      const k = n.unit;
+      const f = flats.get(k) || { dong: n.dong, floor: a.flrInfo || "", area: n.area, price: n.price, descs: new Set(), agents: new Set(), nos: [] };
+      if (n.price != null && (f.price == null || n.price < f.price)) f.price = n.price;
+      if (n.desc) f.descs.add(n.desc);
+      if (n.realtor) f.agents.add(n.realtor);
+      f.nos.push(n.no);
+      flats.set(k, f);
+    }
+    return [...flats.values()].map(f => {
+      const text = [...f.descs].join(" / ");
+      const tenant = TENANT_RE.test(text), ready = READY_RE.test(text), fl = floorOk(f.floor);
+      const why = [];
+      if (f.area == null || f.area < p.area[0] || f.area > p.area[1]) why.push("면적");
+      if (fl === false) why.push("1·2층/저층");
+      if (tenant) why.push("세입자");
+      if (f.price == null || f.price > SURVEY_MAX) why.push("3억 초과");
+      return { ...f, text, tenant, ready, floorUnknown: fl === null, repair: repairOf(text), move: tenant ? "세안고" : ready ? "입주 가능" : "확인 필요", why, pass: !why.length };
+    }).sort((a, b) => (a.price ?? 9e9) - (b.price ?? 9e9));
+  }
+
+  async function runSurvey(onStep) {
+    const at = new Date(), out = [];
+    for (let i = 0; i < SURVEY_PRESETS.length; i++) {
+      const p = SURVEY_PRESETS[i];
+      onStep(`${p.name} (${i + 1}/${SURVEY_PRESETS.length})`);
+      const r = { id: p.id, name: p.name, note: p.note, area: p.area };
+      try {
+        let link = survey.links[p.id];
+        if (!link) {
+          const hits = await findSurveyComplex(p);
+          link = survey.links[p.id] = { no: hits[0].no, name: hits[0].name, others: hits.slice(1).map(h => h.name) };
+          saveSurvey();
+        }
+        r.complex = link;
+        if (i) await sleep(1500 + Math.random() * 1000);
+        const arts = await fetchFinList(link.no);
+        r.total = arts.length;
+        r.rows = surveyRows(p, arts);
+      } catch (e) { r.err = e.message; }
+      out.push(r);
+    }
+    survey.last = { at: at.toISOString(), results: out };
+    saveSurvey();
+    return survey.last;
+  }
+
+  const won = v => v == null ? "-" : fmt(v);
+  const shortText = t => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > 48 ? s.slice(0, 46) + "…" : s || "-"; };
+  function surveyPicks(last) {
+    const all = last.results.flatMap(r => (r.rows || []).filter(x => x.pass).map(x => ({ ...x, cx: r.name })));
+    const score = x => (x.price || 0) / 100 - (x.ready ? 30 : 0) - (x.repair === "올수리" ? 25 : x.repair === "부분 수리" ? 12 : 0)
+      - (/^\d+$/.test(String(x.floor).split("/")[0]) && +String(x.floor).split("/")[0] >= 5 ? 8 : String(x.floor).startsWith("고") || String(x.floor).startsWith("중") ? 6 : 0);
+    return all.sort((a, b) => score(a) - score(b)).slice(0, 3);
+  }
+  // plain text for sharing (KakaoTalk keeps it readable)
+  function surveyText(last) {
+    const at = new Date(last.at);
+    const L = [`[인천 후보 단지 매물 조사] ${at.getFullYear()}.${at.getMonth() + 1}.${at.getDate()} ${at.toTimeString().slice(0, 5)} 네이버 부동산 기준`,
+      `조건: 매매 · 전용 59㎡ 안팎(대림1차 76㎡) · 3억 이하 · 3층 이상 · 세안고 제외`, ""];
+    for (const r of last.results) {
+      L.push(`■ ${r.name}${r.complex ? ` (네이버: ${r.complex.name})` : ""}`);
+      if (r.err) { L.push(`  확인 못 함: ${r.err}`, ""); continue; }
+      const ok = r.rows.filter(x => x.pass);
+      L.push(`  조건 충족 ${ok.length}집 / 매물 ${r.total}건`);
+      ok.forEach(x => L.push(`  · ${dongLabel(x.dong)} ${x.floor} ${won(x.price)} 전용 ${x.area?.toFixed(1)}㎡ | ${x.move} | ${x.repair} | ${shortText(x.text)}`));
+      if (!ok.length) {
+        const ref = r.rows.filter(x => x.why.length === 1 && x.why[0] === "3억 초과" && x.ready).slice(0, 2);
+        ref.forEach(x => L.push(`  (참고) 3억 초과·입주 가능: ${dongLabel(x.dong)} ${x.floor} ${won(x.price)} | ${shortText(x.text)}`));
+        if (!ref.length) L.push("  (참고) 3억 초과 중 입주 가능 매물도 없어요");
+      }
+      L.push("");
+    }
+    const top = surveyPicks(last);
+    L.push("■ 추천 TOP 3 (가격·층·수리·입주 기준)");
+    top.forEach((x, i) => L.push(`  ${i + 1}. ${x.cx} ${dongLabel(x.dong)} ${x.floor} ${won(x.price)} | ${x.move} | ${x.repair}`));
+    if (!top.length) L.push("  조건을 모두 채운 매물이 없어요");
+    L.push("", "※ 세입자 여부가 설명에 없으면 「확인 필요」예요. 계약 전 중개사에게 꼭 확인하세요.");
+    return L.join("\n");
+  }
+
+  function surveyTable(r) {
+    const head = `<tr><th>동</th><th>층</th><th>호가</th><th>전용</th><th>설명</th><th>입주</th><th>수리</th></tr>`;
+    const row = x => `<tr class="${x.pass ? "" : "out"}"><td>${esc(dongLabel(x.dong))}</td><td>${esc(x.floor)}</td><td><b>${won(x.price)}</b></td><td>${x.area ? x.area.toFixed(1) : "-"}</td>
+      <td>${esc(shortText(x.text))}${x.agents.size > 1 ? ` <span class="muted">(중개 ${x.agents.size}곳)</span>` : ""}${x.pass ? "" : `<div class="up tiny">제외: ${esc(x.why.join(", "))}</div>`}</td>
+      <td><span class="badge ${x.move === "입주 가능" ? "b-ok" : x.move === "세안고" ? "b-guess" : "b-back"}">${esc(x.move)}</span></td><td>${esc(x.repair)}</td></tr>`;
+    const ok = r.rows.filter(x => x.pass), out = r.rows.filter(x => !x.pass && !x.why.includes("면적"));
+    let h = `<div class="tbl"><table>${head}${ok.map(row).join("") || `<tr><td colspan="7" class="muted">조건을 모두 채운 매물이 없어요</td></tr>`}</table></div>`;
+    if (!ok.length) {
+      const ref = r.rows.filter(x => x.why.length === 1 && x.why[0] === "3억 초과" && x.ready).slice(0, 2);
+      if (ref.length) h += `<div class="small" style="margin-top:6px"><b>참고 · 3억 초과지만 입주 가능</b></div><div class="tbl"><table>${ref.map(row).join("")}</table></div>`;
+    }
+    if (out.length) h += `<details class="small" style="margin-top:6px"><summary>제외된 같은 면적 매물 ${out.length}집 (이유와 함께)</summary><div class="tbl"><table>${head}${out.map(row).join("")}</table></div></details>`;
+    return h;
+  }
+
+  function renderSurvey() {
+    const b = $("#surveyBody"), last = survey.last;
+    let h = `<div class="small muted">인천 후보 ${SURVEY_PRESETS.length}곳 · 매매 · 전용 59㎡ 안팎(대림1차 76㎡) · 3억 이하 · 3층 이상 · 세안고 제외 · 입주 가능 우선</div>
+      <div class="btns" style="margin:10px 0"><button class="btn" id="surveyRun">${last ? "다시 조사하기" : "조사하기"}</button>
+      ${last ? `<button class="btn ghost" id="surveyShare">결과 공유</button>` : ""}</div><div class="small" id="surveyStep"></div>`;
+    if (!native) h += appNote();
+    if (last) {
+      const at = new Date(last.at);
+      h += `<div class="note small">조회 ${at.getFullYear()}.${at.getMonth() + 1}.${at.getDate()} ${at.toTimeString().slice(0, 5)} · 네이버 부동산 기준. 세입자 여부가 설명에 없으면 「확인 필요」예요.</div>`;
+      const top = surveyPicks(last);
+      h += `<div class="card"><h2>추천 TOP 3</h2>${top.map((x, i) => `<div class="row"><div class="main"><div><b>${i + 1}. ${won(x.price)}</b> <span class="small">${esc(x.cx)} ${esc(dongLabel(x.dong))} ${esc(x.floor)}</span></div>
+        <div class="meta">${esc(x.move)} · ${esc(x.repair)} · ${esc(shortText(x.text))}</div></div></div>`).join("") || `<div class="empty">조건을 모두 채운 매물이 없어요</div>`}</div>`;
+      for (const r of last.results) {
+        const ok = (r.rows || []).filter(x => x.pass).length;
+        h += `<div class="card"><h2>${esc(r.name)} <span class="muted small">${r.err ? "" : `조건 충족 ${ok}집 / 매물 ${r.total}건`}</span></h2>
+          <div class="tiny muted" style="margin-bottom:6px">${esc(r.note)}${r.complex ? ` · 네이버 「${esc(r.complex.name)}」 <a href="${NAVER_COMPLEX(r.complex.no)}" target="_blank" rel="noopener">열기</a>` : ""}
+          ${r.complex?.others?.length ? ` · <span class="up">비슷한 이름: ${esc(r.complex.others.join(", "))}</span>` : ""}</div>
+          ${r.err ? `<div class="small up">${esc(r.err)}</div>` : surveyTable(r)}
+          <div class="tiny" style="margin-top:6px"><a href="#" data-relink="${r.id}">다른 단지면 네이버 링크로 바꾸기</a></div></div>`;
+      }
+    }
+    b.innerHTML = h;
+    $("#surveyRun").onclick = async () => {
+      if (!native) return;
+      $("#surveyRun").disabled = true;
+      try { await runSurvey(s => { $("#surveyStep").textContent = `읽는 중… ${s}`; }); }
+      finally { renderSurvey(); }
+    };
+    const sh = $("#surveyShare");
+    if (sh) sh.onclick = async () => {
+      const text = surveyText(survey.last);
+      try { await ncall("Share", "share", { title: "인천 후보 단지 매물 조사", text }); }
+      catch (e) { try { await navigator.clipboard.writeText(text); toast("결과를 복사했어요"); } catch (x) { toast("공유하지 못했어요"); } }
+    };
+    b.querySelectorAll("[data-relink]").forEach(a => a.addEventListener("click", e => {
+      e.preventDefault();
+      const id = a.dataset.relink, p = SURVEY_PRESETS.find(x => x.id === id);
+      const v = prompt(`${p.name}: 네이버 부동산 단지 링크(공유하기로 복사)나 단지 번호`);
+      const no = parseNaverLink(v || "");
+      if (!no) { if (v) toast("링크에서 단지 번호를 찾지 못했어요"); return; }
+      survey.links[id] = { no, name: `${p.name} (링크)`, others: [] }; saveSurvey();
+      toast(`${p.name}을 바꿨어요. 「다시 조사하기」를 눌러 주세요`);
+    }));
   }
 
   /* ===================== settings ===================== */
