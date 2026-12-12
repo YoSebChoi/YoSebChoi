@@ -193,7 +193,7 @@ const browser = await chromium.launch();
       "2824500000": [["2824510900", "작전동"], ["2824511000", "병방동"]], "2820000000": [["2820010900", "논현동"]],
       "2818500000": [["2818510600", "동춘동"]] };
     const names = ["부개주공3단지", "삼산주공미래타운1단지", "대림1차", "삼산주공미래타운3단지", "풍림2차", "현대2차", "뜨란채주공1단지",
-      "부개주공7단지", "삼산주공미래타운4단지", "일신주공", "경남4차", "동암신동아", "도두리마을동보", "도두리마을대동", "학마을한진", "학마을서원", "논현풍림"];
+      "부개주공7단지", "삼산주공미래타운4단지", "일신주공", "경남4차", "동암신동아", "도두리마을동보", "도두리마을대동", "학마을한진", "학마을서원", "논현풍림", "까치마을태화", "까치마을한진"];
     const flat = (no, dong, floor, price, area, desc) => ({ representativeArticleInfo: { articleNumber: no, dongName: dong, articleDetail: { floorInfo: floor, direction: "SS", articleFeatureDescription: desc },
       spaceInfo: { exclusiveSpace: area, supplySpace: area * 1.3 }, priceInfo: { dealPrice: price * 10000 }, brokerInfo: { brokerageName: "공인" + no } } });
     const AptNet = {
@@ -224,7 +224,7 @@ const browser = await chromium.launch();
   await page.click("#surveyRun");
   await page.waitForSelector("#surveyShare", { timeout: 180000 }).catch(() => {});
   const last = await page.evaluate(() => JSON.parse(localStorage.getItem("aw-survey")).last);
-  if (!last || last.results.length !== 17) fail.push("survey: no report for the 17 complexes");
+  if (!last || last.results.length !== 19) fail.push("survey: no report for the 19 complexes");
   else {
     const errs = last.results.filter(r => r.err);
     if (errs.length) fail.push("survey: " + errs.map(r => `${r.name}: ${r.err}`).join(" / "));
