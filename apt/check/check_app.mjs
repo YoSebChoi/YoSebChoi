@@ -188,7 +188,7 @@ const browser = await chromium.launch();
   page.on("dialog", d => d.dismiss());
   await page.addInitScript(() => {
     localStorage.setItem("aw-cfg", JSON.stringify({ links: { kcc: { no: "1001", name: "KCC", src: "fin" } }, hours: 12, notify: false, quietV1: true, askedNotify: true }));
-    const regions = { "0000000000": [["2800000000", "인천광역시"]], "2800000000": [["2823700000", "부평구"], ["2818500000", "연수구"]],
+    const regions = { "0000000000": [["2800000000", "인천시"]], "2800000000": [["2823700000", "부평구"], ["2818500000", "연수구"]],
       "2823700000": [["2823710600", "부개동"], ["2823710500", "삼산동"], ["2823710100", "부평동"], ["2823710300", "산곡동"], ["2823710200", "십정동"]],
       "2818500000": [["2818510600", "동춘동"]] };
     const names = ["부개주공3단지", "삼산주공미래타운1단지", "대림1차", "삼산주공미래타운3단지", "풍림2차", "현대2차", "뜨란채주공1단지"];
@@ -198,7 +198,8 @@ const browser = await chromium.launch();
       async get({ url }) {
         const u = new URL(url);
         if (u.pathname.includes("getRegionList")) {
-          const list = (regions[u.searchParams.get("cortarNo")] || []).map(([c, n]) => ({ CortarNo: c, CortarNm: n, MapXCrdn: "126.73", MapYCrdn: "37.49" }));
+          // field names as they may come (not the ones guessed first)
+          const list = (regions[u.searchParams.get("cortarNo")] || []).map(([c, n]) => ({ cortarNo: c, cortarName: n, centerLon: 126.73, centerLat: 37.49 }));
           return { status: 200, body: JSON.stringify({ result: { list } }) };
         }
         if (u.pathname.includes("complexList")) return { status: 200, body: JSON.stringify({ result: names.map((n, i) => ({ hscpNo: String(500 + i), hscpNm: n })) }) };
