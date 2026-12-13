@@ -1,5 +1,5 @@
 // 우리 단지 거래 추적 service worker: the app shell from cache, refreshed in the background.
-const CACHE = "apt-watch-d9228a392e";
+const CACHE = "apt-watch-4e13eaa404";
 const SHELL = ["./", "./index.html", "./tracker.js", "./data.json"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
