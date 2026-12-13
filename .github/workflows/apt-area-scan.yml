@@ -1,4 +1,4 @@
-# temporary, one run: find the 지역코드 that now holds 송림동 (동구 → 제물포구), then its yearly averages.
+# temporary, one run: 학마을서원 yearly averages (계양구).
 name: apt area scan
 on:
   push:
@@ -25,14 +25,8 @@ jobs:
                   it = root.findall(".//item"); out += it
                   if page * 1000 >= int(root.findtext(".//totalCount") or 0) or not it: return out
                   page += 1
-          for code in ["28120", "28125", "28130", "28135", "28165", "28170", "28112", "28114", "28118", "28121"]:
-              it = items(code, "202610")
-              dongs = sorted({f.text(i, "umdNm") for i in it})
-              print("PROBE", code, len(it), " ".join(dongs[:30]))
           rows = {}
-          hit = [c for c in ["28120", "28125", "28130", "28135", "28165", "28170", "28112", "28114", "28118", "28121"] if any(f.text(i, "umdNm") == "송림동" for i in items(c, "202610"))]
-          print("HIT", hit)
-          for code in hit[:1]:
+          for code in ["28245"]:
               for y in (2023, 2024, 2025, 2026):
                   for m in range(1, 13):
                       for i in items(code, f"{y}{m:02d}"):
