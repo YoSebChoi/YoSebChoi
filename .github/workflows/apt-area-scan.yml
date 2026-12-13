@@ -1,0 +1,55 @@
+# temporary, one run: half-year 실거래 for a few 인천 complexes (59㎡·84㎡). Prints to the log; commits nothing.
+name: apt area scan
+on:
+  push:
+    paths: [".github/workflows/apt-area-scan.yml"]
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        gu: ["28237", "28200"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - env:
+          MOLIT_KEY: ${{ secrets.MOLIT_KEY }}
+          GU: ${{ matrix.gu }}
+        run: |
+          cd apt && python3 - <<'PY'
+          import os, xml.etree.ElementTree as ET
+          import fetch_trades as f
+          key, code = os.environ["MOLIT_KEY"], os.environ["GU"]
+          WANT = ("경남4차", "부개주공1", "휴먼시아", "파밀리에")
+          agg = {}
+          for y in (2023, 2024, 2025, 2026):
+              for m in range(1, 13):
+                  page = 1
+                  while True:
+                      try:
+                          root = ET.fromstring(f.call(key, code, f"{y}{m:02d}", page))
+                      except Exception as e:
+                          print("fail", code, y, m, e, flush=True); break
+                      items = root.findall(".//item")
+                      for it in items:
+                          t = lambda k: f.text(it, k)
+                          if not any(w in t("aptNm") for w in WANT) or t("cdealType") == "O": continue
+                          try:
+                              a = float(t("excluUseAr")); p = int(t("dealAmount").replace(",", "")); fl = int(t("floor") or 0); d = int(t("dealDay") or 0)
+                          except ValueError: continue
+                          band = "59" if 55 <= a <= 62 else "84" if 82 <= a <= 86 else None
+                          if band: agg.setdefault((t("umdNm"), t("aptNm"), t("buildYear"), band), []).append((y, m, d, fl, p))
+                      total = int(root.findtext(".//totalCount") or 0)
+                      if page * 1000 >= total or not items: break
+                      page += 1
+              print("year done", y, flush=True)
+          avg = lambda xs: f"{int(sum(xs)/len(xs))}/{len(xs)}" if xs else "-/0"
+          for (dong, apt, built, band), xs in sorted(agg.items()):
+              yrs = "|".join(avg([p for (y, m, d, fl, p) in xs if y == Y]) for Y in (2023, 2024, 2025, 2026))
+              h = "|".join(avg([p for (y, m, d, fl, p) in xs if y == Y and (m <= 6) == (H == 1)]) for Y in (2025, 2026) for H in (1, 2))
+              h3 = "|".join(avg([p for (y, m, d, fl, p) in xs if y == Y and (m <= 6) == (H == 1) and fl >= 3]) for Y in (2025, 2026) for H in (1, 2))
+              rec = "; ".join(f"{y%100}.{m:02d}.{d:02d} {fl}층 {p}" for (y, m, d, fl, p) in sorted(xs, reverse=True)[:5])
+              print(f"RESULT {code}|{dong}|{apt}|{built}|{band}|Y {yrs}|H {h}|H3 {h3}|{rec}")
+          PY
