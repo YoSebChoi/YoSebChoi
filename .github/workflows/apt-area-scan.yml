@@ -1,5 +1,4 @@
-# temporary, one run: yearly 실거래 averages (2023–2026) for 인천 complexes, 59㎡ and 84㎡.
-# Prints a table to the log; commits nothing.
+# temporary, one run: find the 지역코드 that now holds 송림동 (동구 → 제물포구), then its yearly averages.
 name: apt area scan
 on:
   push:
@@ -7,55 +6,43 @@ on:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        gu: ["28237", "28177", "28245", "28140", "28200"]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - env:
           MOLIT_KEY: ${{ secrets.MOLIT_KEY }}
-          GU: ${{ matrix.gu }}
         run: |
           cd apt && python3 - <<'PY'
           import os, xml.etree.ElementTree as ET
           import fetch_trades as f
-          key, code = os.environ["MOLIT_KEY"], os.environ["GU"]
-          months = [f"{y}{m:02d}" for y in (2023, 2024, 2025, 2026) for m in range(1, 13)]
-          agg = {}
-          for ym in months:
-              page = 1
+          key = os.environ["MOLIT_KEY"]
+          def items(code, ym):
+              out, page = [], 1
               while True:
-                  try:
-                      root = ET.fromstring(f.call(key, code, ym, page))
-                  except Exception as e:
-                      print("fail", code, ym, e); break
-                  items = root.findall(".//item")
-                  for it in items:
-                      t = lambda k: f.text(it, k)
-                      try:
-                          area, floor = float(t("excluUseAr") or 0), int(t("floor") or 0)
-                          price = int(t("dealAmount").replace(",", ""))
-                          y, m, d = int(t("dealYear")), int(t("dealMonth")), int(t("dealDay"))
-                      except ValueError:
-                          continue
-                      if t("cdealType") == "O":
-                          continue
-                      band = "59" if 55 <= area <= 62 else "84" if 82 <= area <= 86 else None
-                      if not band:
-                          continue
-                      a = agg.setdefault((t("umdNm"), t("aptNm"), band), {"y": {}, "built": t("buildYear"), "recent": []})
-                      a["y"].setdefault(y, []).append(price)
-                      if (y, m) >= (2026, 9):
-                          a["recent"].append(f"{y%100}.{m:02d}.{d:02d} {floor}층 {price}")
-                  total = int(root.findtext(".//totalCount") or 0)
-                  if page * 1000 >= total or not items: break
+                  try: root = ET.fromstring(f.call(key, code, ym, page))
+                  except Exception as e: print("fail", code, ym, e); return out
+                  it = root.findall(".//item"); out += it
+                  if page * 1000 >= int(root.findtext(".//totalCount") or 0) or not it: return out
                   page += 1
-          for (dong, apt, band), a in sorted(agg.items()):
-              n = sum(len(v) for v in a["y"].values())
-              if n < 8 or not a["y"].get(2026): continue
-              ys = "|".join(f"{int(sum(a['y'][y])/len(a['y'][y]))}/{len(a['y'][y])}" if a["y"].get(y) else "-/0" for y in (2023, 2024, 2025, 2026))
-              rec = "; ".join(sorted(a["recent"], reverse=True)[:5])
-              print(f"RESULT {code}|{dong}|{apt}|{a['built']}|{band}|{ys}|{rec}")
+          for code in ["28110", "28140", "28115", "28145", "28150", "28155", "28160", "28116", "28141"]:
+              it = items(code, "202610")
+              dongs = sorted({f.text(i, "umdNm") for i in it})
+              print("PROBE", code, len(it), " ".join(dongs[:30]))
+          rows = {}
+          for code in ["28110", "28140", "28150", "28145"]:
+              for y in (2023, 2024, 2025, 2026):
+                  for m in range(1, 13):
+                      for i in items(code, f"{y}{m:02d}"):
+                          t = lambda k: f.text(i, k)
+                          if "파크푸르지오" not in t("aptNm") and "학마을서원" not in t("aptNm"): continue
+                          try: a = float(t("excluUseAr")); p = int(t("dealAmount").replace(",", ""))
+                          except ValueError: continue
+                          if t("cdealType") == "O": continue
+                          band = "59" if 55 <= a <= 62 else "84" if 82 <= a <= 86 else None
+                          if band: rows.setdefault((code, t("aptNm"), band), {}).setdefault(y, []).append((m, int(t("dealDay") or 0), t("floor"), p))
+          for (code, apt, band), ys in sorted(rows.items()):
+              s = "|".join(f"{int(sum(x[3] for x in ys[y])/len(ys[y]))}/{len(ys[y])}" if y in ys else "-/0" for y in (2023, 2024, 2025, 2026))
+              rec = "; ".join(f"{y%100}.{m:02d}.{d:02d} {fl}층 {p}" for y in (2026,) for (m, d, fl, p) in sorted(ys.get(y, []), reverse=True)[:5])
+              print(f"RESULT {code}|{apt}|{band}|{s}|{rec}")
           PY
