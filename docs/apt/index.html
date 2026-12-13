@@ -1028,21 +1028,33 @@ dialog#surveyDlg { max-height: 94vh; }
     return { ...c, code };
   }
 
-  // 동 전체 단지 목록 (지도 칸의 20곳 한도나 매물 없는 단지 빠짐이 없어요)
+  // 동 전체 단지 목록 (지도 칸의 20곳 한도나 매물 없는 단지 빠짐이 없어요). 두 주소를 차례로 써 보고,
+  // 어떻게 됐는지 note에 남겨서 못 찾았을 때 화면에 보여줘요
   async function dongComplexes(code) {
-    try {
-      const j = await netJson(`https://m.land.naver.com/complex/ajax/complexListByCortarNo?cortarNo=${code}`);
-      const list = Array.isArray(j?.result) ? j.result : (j?.result?.list || j?.list || j?.complexList || []);
-      return list.map(x => ({ no: String(x.hscpNo || x.complexNo || ""), name: x.hscpNm || x.complexName || "", hh: x.totHsehCnt || x.totalHouseholdCount || null }))
-        .filter(x => x.no && x.name);
-    } catch (e) { return []; }
+    const urls = [
+      `https://m.land.naver.com/complex/ajax/complexListByCortarNo?cortarNo=${code}`,
+      `https://new.land.naver.com/api/regions/complexes?cortarNo=${code}&realEstateType=APT&order=`,
+    ];
+    const notes = [];
+    for (const url of urls) {
+      try {
+        const j = await netJson(url);
+        const list = Array.isArray(j) ? j : Array.isArray(j?.result) ? j.result : (j?.result?.list || j?.list || j?.complexList || []);
+        const out = list.map(x => ({ no: String(x.hscpNo || x.complexNo || ""), name: x.hscpNm || x.complexName || "", hh: x.totHsehCnt || x.totalHouseholdCount || null }))
+          .filter(x => x.no && x.name);
+        notes.push(`${new URL(url).host.split(".")[0]} ${out.length}곳`);
+        if (out.length) return { list: out, note: notes.join(", ") };
+      } catch (e) { notes.push(`${new URL(url).host.split(".")[0]} 실패(${String(e.message).slice(0, 40)})`); }
+      await sleep(600 + Math.random() * 400);
+    }
+    return { list: [], note: notes.join(", ") };
   }
 
-  // the complex in its 동: the 동's map box, then smaller boxes when Naver's 20-complex cap hides it
   async function findSurveyComplex(p) {
     const c = await regionCenter(p.region), re = new RegExp(p.match), seen = new Map();
     const look = list => { list.forEach(f => seen.set(f.no, f)); return [...seen.values()].filter(f => re.test(f.name.replace(/\s+/g, ""))); };
-    let hits = c.code ? look(await dongComplexes(c.code)) : [];
+    const dong = c.code ? await dongComplexes(c.code) : { list: [], note: "동 코드 없음" };
+    let hits = look(dong.list);
     if (!hits.length) { await sleep(700 + Math.random() * 500); hits = look(await discoverBox(c, 0.01)); }
     for (const dy of [0, -0.006, 0.006]) for (const dx of [0, -0.006, 0.006]) {
       if (hits.length) break;
@@ -1055,7 +1067,10 @@ dialog#surveyDlg { max-height: 94vh; }
       await sleep(800 + Math.random() * 600);
       hits = look(await discoverBox({ lat: c.lat + dy, lng: c.lng + dx }, 0.0028));
     }
-    if (!hits.length) throw new Error(`「${p.name}」을 못 찾았어요. 주변 단지: ${[...seen.values()].slice(0, 6).map(f => f.name).join(", ")}`);
+    if (!hits.length) {
+      const big = [...seen.values()].sort((x, y) => (y.hh || 0) - (x.hh || 0));
+      throw new Error(`「${p.name}」을 못 찾았어요. 주변 단지: ${big.slice(0, 8).map(f => f.name).join(", ")} (동 목록: ${dong.note}, 동 코드 ${c.code || "?"}, 본 단지 ${seen.size}곳)`);
+    }
     return hits;
   }
 
@@ -1290,7 +1305,7 @@ dialog#surveyDlg { max-height: 94vh; }
       <label class="field">화면 밝기
         <select id="themeSel">${[["light", "밝게"], ["dark", "어둡게"], ["auto", "폰 설정 따라"]].map(([v, l]) => `<option value="${v}" ${(lget("aw-theme", "light")) === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <h4 style="margin:20px 0 2px">자료</h4>
-      <div class="small muted">실거래 ${esc(DATA.tradesUpdated || "받지 않음")} · 블로그 ${esc(DATA.blogUpdated || "-")} · 화면 버전 338f96f4c2</div>
+      <div class="small muted">실거래 ${esc(DATA.tradesUpdated || "받지 않음")} · 블로그 ${esc(DATA.blogUpdated || "-")} · 화면 버전 ab16ee2959</div>
       ${DATA.otherNames && DATA.otherNames.length ? `<details class="small"><summary>반송동의 다른 단지 이름 (실거래)</summary><div class="tiny muted">우리 단지가 여기 있으면 apt/data/complexes.json의 molit 패턴을 고쳐야 해요: ${DATA.otherNames.map(esc).join(", ")}</div></details>` : ""}
       <p class="tiny muted" style="margin-top:16px">네이버 부동산 매물은 이 폰이 사람이 보는 정도로 천천히 읽고, 어디에도 올리지 않아요. 거래 추정은 추정일 뿐이에요.</p>`;
     b.querySelectorAll("[data-unlink]").forEach(x => x.addEventListener("click", () => { delete cfg.links[x.dataset.unlink]; saveCfg(); renderSettings(); renderAll(); }));
@@ -1528,7 +1543,7 @@ dialog#surveyDlg { max-height: 94vh; }
   async function freshPage() {
     try {
       const v = (await (await fetch(`version.txt?t=${Date.now()}`, { cache: "no-store" })).text()).trim();
-      if (v && v !== "338f96f4c2" && /^[0-9a-f]{6,}$/.test(v) && new URLSearchParams(location.search).get("v") !== v) {
+      if (v && v !== "ab16ee2959" && /^[0-9a-f]{6,}$/.test(v) && new URLSearchParams(location.search).get("v") !== v) {
         location.replace(`index.html?v=${v}${location.hash}`);
         return true;
       }
