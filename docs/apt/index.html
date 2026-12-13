@@ -721,7 +721,7 @@ dialog#surveyDlg { max-height: 94vh; }
     const posts = DATA.blog.filter(p => p.deal && p.cx.includes(m && m.key)).slice(0, 3);
     if (posts.length) h += `<div class="card"><h2>블로그에서<button class="more" data-go="news">더 보기</button></h2>${posts.map(postRow).join("")}</div>`;
     h += `<div class="card"><h2>다른 단지 매물 조사<button class="more" id="openSurvey">열기</button></h2>
-      <div class="small muted">인천 후보 ${SURVEY_PRESETS.length}곳: 3억 이하 · 59㎡ · 3층 이상 · 세안고 제외${survey.last ? ` · 마지막 조사 ${ago(Date.parse(survey.last.at))}` : ""}</div></div>`;
+      <div class="small muted">인천 후보 ${SURVEY_PRESETS.length}곳: 59㎡ · 구축 3.55억/준신축 4.19억 이하 · 3층 이상${survey.last ? ` · 마지막 조사 ${ago(Date.parse(survey.last.at))}` : ""}</div></div>`;
     el.innerHTML = h;
     el.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.go)));
     el.querySelectorAll("[data-unit]").forEach(r => r.addEventListener("click", () => openUnit(r.dataset.unit)));
@@ -957,39 +957,45 @@ dialog#surveyDlg { max-height: 94vh; }
   // complex's 매매 listings from the phone, keep those that pass the buyer's rules, and write a report to
   // share. Like the tracker, the listings stay on this phone.
   const SURVEY_PRESETS = [
-    { id: "bugae3", name: "부개주공3단지", region: ["인천광역시", "부평구", "부개동"], match: "부개.*주공.*3|부개주공3", area: [55, 63], note: "1,724세대, 1996년", trend: [28400, 30600], plus: "부개역(1호선) 생활권 · 같은 동 주공1·5단지도 +6~8%로 부평 구축 중 오름세가 가장 뚜렷" },
-    { id: "samsan1", name: "삼산주공미래타운1단지", region: ["인천광역시", "부평구", "삼산동"], match: "미래타운\\s*1|미래타운1", area: [55, 63], note: "608세대, 2000년", trend: [28100, 27700], plus: "확인된 개별 호재 없음" },
-    { id: "daerim1", name: "대림1차", region: ["인천광역시", "부평구", "부평동"], match: "대림\\s*1|대림1|대림$", area: [72, 80], note: "1,470세대, 1989년 · 전용 76㎡", trend: [31000, 31300], plus: "같은 부평동에 GTX-B 부평역 (2031년 개통 목표) · 76㎡ 거래 적음" },
-    { id: "samsan3", name: "삼산주공미래타운3단지", region: ["인천광역시", "부평구", "삼산동"], match: "미래타운\\s*3|미래타운3", area: [55, 63], note: "946세대, 2000년", trend: [27400, 28800], plus: "확인된 개별 호재 없음" },
-    { id: "punglim2", name: "풍림2차", region: ["인천광역시", "연수구", "동춘동"], match: "풍림.*2", area: [55, 63], note: "재건축 선도지구", trend: null, plus: "노후계획도시 재건축 선도지구 (연수·선학 A7구역, 2026.8 선정)" },
-    { id: "hyundai2", name: "현대2차", region: ["인천광역시", "부평구", "산곡동"], match: "현대.*2", area: [55, 63], note: "1,496세대, 1987년", trend: [27500, 28000], plus: "같은 산곡동 캠프마켓 공원 조성 (2030년 목표)" },
-    { id: "tteuran1", name: "뜨란채주공1단지", region: ["인천광역시", "부평구", "십정동"], match: "뜨란채.*1|뜨란채1", area: [55, 63], note: "920세대, 2005년", trend: [28700, 27700], plus: "2026 하반기 거래 1건뿐" },
-    // 최근 실거래(59㎡ 안팎, 3층 이상, 3.2억 이하)가 많은 단지
-    { id: "bugae7", name: "부개주공7단지", region: ["인천광역시", "부평구", "부개동"], match: "부개.*7", area: [55, 63], note: "1998년 · 최근 11건 중간 3.15억", trend: [31000, 32200], plus: "부개동 주공 단지들 오름세" },
-    { id: "samsan4", name: "삼산주공미래타운4단지", region: ["인천광역시", "부평구", "삼산동"], match: "미래타운\\s*4|미래타운4", area: [55, 63], note: "2000년 · 최근 13건 중간 2.85억", trend: [28300, 28800], plus: "확인된 개별 호재 없음" },
-    { id: "ilsin", name: "일신주공", region: ["인천광역시", "부평구", "일신동"], match: "일신.*주공|일신주공", area: [55, 63], note: "1995년 · 최근 14건 중간 2.45억", trend: [24300, 24600], plus: "확인된 개별 호재 없음" },
-    { id: "gyeongnam4", name: "경남4차", region: ["인천광역시", "부평구", "산곡동"], match: "경남.*4", area: [55, 63], note: "1994년 · 최근 12건 중간 2.33억", trend: [23800, 23600], plus: "같은 산곡동 캠프마켓 공원 조성 (2030년 목표)" },
-    { id: "dongam", name: "동암신동아", region: ["인천광역시", "부평구", "십정동"], match: "신동아", area: [55, 63], note: "2000년 · 동암역 · 최근 13건 중간 2.6억", trend: [28100, 26400], plus: "동암역(1호선) · 최근 약세" },
-    { id: "dodori_db", name: "도두리마을동보", region: ["인천광역시", "계양구", "작전동"], match: "도두리.*동보|동보.*도두리", area: [55, 63], note: "1996년 · 최근 19건 중간 2.9억", trend: [29200, 29800], plus: "같은 작전동 까치마을이 선도지구 (이 단지는 미선정)" },
-    { id: "dodori_dd", name: "도두리마을대동", region: ["인천광역시", "계양구", "작전동"], match: "도두리.*대동|대동.*도두리", area: [55, 63], note: "1997년 · 최근 18건 중간 2.92억", trend: [28700, 29200], plus: "같은 작전동 까치마을이 선도지구 (이 단지는 미선정)" },
-    { id: "hak_hj", name: "학마을한진", region: ["인천광역시", "계양구", "병방동"], match: "학마을.*한진|한진.*학마을", area: [55, 63], note: "1998년 · 최근 12건 중간 2.6억", trend: [25200, 25200], plus: "확인된 개별 호재 없음" },
-    { id: "hak_sw", name: "학마을서원", region: ["인천광역시", "계양구", "병방동"], match: "학마을.*서원|서원.*학마을", area: [55, 63], note: "1997년 · 최근 10건 중간 2.9억", trend: [28300, 29100], plus: "확인된 개별 호재 없음" },
-    { id: "nh_punglim", name: "논현풍림", region: ["인천광역시", "남동구", "논현동"], match: "풍림", area: [55, 63], note: "2000년 · 최근 20건 중간 2.52억", trend: [24400, 25200], plus: "확인된 개별 호재 없음" },
-    { id: "kachi_th", name: "까치마을태화", region: ["인천광역시", "계양구", "작전동"], match: "까치.*태화|태화.*까치", area: [55, 63], note: "1997년 · 재건축 선도지구", trend: [26800, 27800], plus: "노후계획도시 재건축 선도지구 (계산지구 A5구역, 2026.8 선정)" },
-    { id: "kachi_hj", name: "까치마을한진", region: ["인천광역시", "계양구", "작전동"], match: "까치.*한진|한진.*까치", area: [55, 63], note: "1997년 · 재건축 선도지구", trend: [28300, 28600], plus: "노후계획도시 재건축 선도지구 (계산지구 A5구역, 2026.8 선정)" },
+    // 구축 3.55억 · 준신축(2014년 이후) 4.19억까지, 59㎡(84㎡는 예산 안일 때). trend: [첫해 평균, 2026 평균, 첫해] 59㎡ 실거래 (만원)
+    { id: "bugae3", name: "부개주공3단지", region: ["인천광역시", "부평구", "부개동"], match: "부개.*주공.*3|부개주공3", max: 35500, areas: [[55, 63], [82, 86]], note: "구축 1996 · 1,724세대", trend: [27409, 29628, 2023], plus: "부개역(1호선) · 리모델링 추진(시공사 쌍용건설·SK에코플랜트, 1,982가구 계획) · 경인선 지하화 구간(2040 목표)" },
+    { id: "dohwa62", name: "e편한세상도화6-2단지", region: ["인천광역시", "미추홀구", "도화동"], match: "도화.*6.?2", max: 41900, areas: [[55, 63], [82, 86]], note: "준신축 2018", trend: [33577, 35508, 2025], plus: "도화역(1호선) · 제물포역 북측 공공주택(약 3,500가구, 2031 목표) 인근 · 경인선 지하화 구간(2040 목표)" },
+    { id: "bugae7", name: "부개주공7단지", region: ["인천광역시", "부평구", "부개동"], match: "부개.*7", max: 35500, areas: [[55, 63], [82, 86]], note: "구축 1998", trend: [29587, 31616, 2023], plus: "부개역(1호선) · 경인선 지하화 구간(2040 목표)" },
+    { id: "dohwa_kg", name: "도화역금강펜테리움센트럴파크", region: ["인천광역시", "미추홀구", "도화동"], match: "금강펜테리움|펜테리움", max: 41900, areas: [[55, 63], [82, 86]], note: "준신축 2020", trend: [33338, 36008, 2023], plus: "도화역(1호선) · 제물포역 북측 공공주택(약 3,500가구, 2031 목표) 인근 · 경인선 지하화 구간(2040 목표)" },
+    { id: "samsan3", name: "삼산주공미래타운3단지", region: ["인천광역시", "부평구", "삼산동"], match: "미래타운\\s*3|미래타운3", max: 35500, areas: [[55, 63], [82, 86]], note: "구축 2000 · 946세대", trend: [26643, 28659, 2023], plus: "7호선 생활권 · 확인된 개별 호재 없음" },
+    { id: "hanwha1", name: "산곡한화1단지", region: ["인천광역시", "부평구", "산곡동"], match: "한화.*1|한화1", max: 35500, areas: [[55, 63], [82, 86]], note: "구축 1997", trend: [29647, 31819, 2023], plus: "산곡동 캠프마켓 공원(2030 목표) · 산곡·청천 재개발 신축" },
+    { id: "hak_sw", name: "학마을서원", region: ["인천광역시", "계양구", "병방동"], match: "학마을.*서원|서원.*학마을", max: 35500, areas: [[55, 63], [82, 86]], note: "구축 1997", trend: null, plus: "계양테크노밸리(첫 입주 2026.12 예정)·미라클파크계양 인근" },
+    { id: "cc_prugio", name: "청천푸르지오", region: ["인천광역시", "부평구", "청천동"], match: "청천.*푸르지오", max: 35500, areas: [[55, 63], [82, 86]], note: "구축 1998 · 경계(저층·급매 확인)", trend: [28461, 32268, 2023], plus: "산곡·청천 재개발 신축(e편한세상부평그랑힐스 등) 인근" },
+    { id: "bugae5", name: "부개주공5단지", region: ["인천광역시", "부평구", "부개동"], match: "부개.*5|주공5", max: 35500, areas: [[55, 63], [82, 86]], note: "구축 1998 · 경계(저층·급매 확인)", trend: [31133, 34142, 2023], plus: "부개역(1호선) · 경인선 지하화 구간(2040 목표)" },
+    { id: "bugae1", name: "부개주공1단지", region: ["인천광역시", "부평구", "부개동"], match: "부개.*주공.*1|부개주공1", max: 35500, areas: [[55, 63], [82, 86]], note: "구축 1996 · 참고(예산 초과 확인용)", trend: [30736, 35450, 2023], plus: "부개역(1호선) · 경인선 지하화 구간(2040 목표)" },
+    { id: "dongin_pr", name: "동인천역파크푸르지오", region: ["인천광역시", "동구", "송림동"], match: "동인천.*푸르지오", max: 41900, areas: [[55, 63], [82, 86]], note: "준신축 2023 · 참고 · 대부분 임대(분양분 390세대)", trend: null, plus: "동인천역(1호선) · 경인선 지하화 구간(2040 목표)" },
+    { id: "dohwa61", name: "e편한세상도화6-1단지", region: ["인천광역시", "미추홀구", "도화동"], match: "도화.*6.?1", max: 41900, areas: [[55, 63], [82, 86]], note: "준신축 · 같은 동네 확인", trend: null, plus: "도화역(1호선) · 제물포역 북측 공공주택(약 3,500가구, 2031 목표) 인근" },
+    { id: "dohwa5", name: "e편한세상도화5단지", region: ["인천광역시", "미추홀구", "도화동"], match: "도화.*5단지|도화5", max: 41900, areas: [[55, 63], [82, 86]], note: "준신축 · 같은 동네 확인", trend: null, plus: "도화역(1호선) · 제물포역 북측 공공주택(약 3,500가구, 2031 목표) 인근" },
+    { id: "dohwa_ds", name: "도화역대성유니드", region: ["인천광역시", "미추홀구", "도화동"], match: "대성유니드", max: 41900, areas: [[55, 63], [82, 86]], note: "준신축 2014 · 추가 발굴", trend: [28966, 31233, 2023], plus: "도화역(1호선) · 제물포역 북측 공공주택(약 3,500가구, 2031 목표) 인근 · 거래 적음" },
+    { id: "ganseok_hm2", name: "간석휴먼시아2단지", region: ["인천광역시", "남동구", "간석동"], match: "휴먼시아.*2|휴먼시아2", max: 41900, areas: [[55, 63], [82, 86]], note: "준신축 2014 · 추가 발굴", trend: [31450, 34933, 2023], plus: "간석동 · 1호선 역까지 거리 확인 필요" },
+    { id: "ganseok_sd", name: "간석신동아파밀리에", region: ["인천광역시", "남동구", "간석동"], match: "신동아.*파밀리에|파밀리에", max: 35500, areas: [[55, 63], [82, 86]], note: "구축 2007 · 추가 발굴", trend: [28666, 30571, 2023], plus: "간석동 · 1호선 역까지 거리 확인 필요" },
+    { id: "ganseok_pl", name: "간석풍림아이원", region: ["인천광역시", "남동구", "간석동"], match: "풍림.*아이원|아이원", max: 35500, areas: [[55, 63], [82, 86]], note: "구축 2004 · 추가 발굴", trend: [30830, 33000, 2023], plus: "간석동 · 1호선 역까지 거리 확인 필요" },
+    { id: "cc_migaro", name: "청천미가로", region: ["인천광역시", "부평구", "청천동"], match: "미가로", max: 35500, areas: [[55, 63], [82, 86]], note: "구축 2006 · 추가 발굴", trend: [28900, 30957, 2023], plus: "산곡·청천 재개발 신축 인근" },
+    { id: "gyeongnam4", name: "경남4차", region: ["인천광역시", "부평구", "산곡동"], match: "경남.*4", max: 35500, areas: [[55, 63], [82, 86]], note: "구축 1994 · 추가 발굴", trend: [22073, 23973, 2023], plus: "산곡동 캠프마켓 공원(2030 목표)" },
   ];
-  // 실거래 추세: 국토부 실거래 59㎡(대림1차 76㎡)·3층 이상, 2025 상반기 → 2026 하반기 거래 가중 중간값 (만원).
-  // 호재: 2026.12 기준 확인된 것만 (선도지구 2026.8.25 발표, GTX-B 부평역 2031 목표, 캠프마켓 공원 2030 목표)
-  const TREND_NOTE = "추세는 국토부 실거래 59㎡·3층 이상, 2025 상반기 → 2026 하반기 중간값이에요. 같은 기간 주변 구축은 대체로 0~+8%였어요.";
+  // 실거래 추세: 국토부 실거래 59㎡ 연평균 (만원). 호재는 2026.12 기준 기사·인천시 자료로 확인된 것만
+  const TREND_NOTE = "추세는 국토부 실거래 59㎡ 연평균(첫해 → 2026)과 연 상승률이에요. 몇 년째 제자리거나 떨어지는 단지는 빼는 게 기준이에요.";
   const presetOf = id => SURVEY_PRESETS.find(x => x.id === id) || {};
   function trendText(p) {
     if (!p.trend) return "실거래 추세: 59㎡ 거래가 적어 따로 확인 필요";
-    const [a, b] = p.trend, pct = Math.round((b / a - 1) * 100);
-    const tag = pct >= 5 ? "오름세" : pct >= 0 ? "보합·완만" : "약세";
-    return `실거래 추세 ${(a / 1e4).toFixed(2)}억 → ${(b / 1e4).toFixed(2)}억 (${pct >= 0 ? "+" : ""}${pct}%, ${tag})`;
+    const [a, b, y0] = p.trend, n = 2026 - y0, g = n ? (Math.pow(b / a, 1 / n) - 1) * 100 : 0;
+    const tag = g >= 2 ? "오름세" : g >= 0.5 ? "완만" : "정체";
+    return `실거래 추세 ${y0} ${(a / 1e4).toFixed(2)}억 → 2026 ${(b / 1e4).toFixed(2)}억 (연 ${g >= 0 ? "+" : ""}${g.toFixed(1)}%, ${tag}${n < 2 ? ", 거래 기간 짧음" : ""})`;
   }
-  const SURVEY_MAX = 30000;   // 3억 (만원)
-  const TENANT_RE = /세\s*(안고|끼고|낀)|전세\s*(안고|끼고|낀|승계)|갭\s*투자|보증금\s*승계|임대\s*승계|세입자\s*(있|거주|승계)|임차인\s*(있|거주)|월세\s*(안고|끼고)/;
+  const SURVEY_MAX = 30000;
+  const surveyMax = p => p.max || SURVEY_MAX;
+  const surveyAreas = p => p.areas || [p.area];
+  // 「27년 5월」「27.05 입주」「2027년 4월 이사」 → "27년 5월" (먼 이사 날짜를 따로 보여 주려고)
+  function moveDateOf(text) {
+    const m = String(text).match(/(20)?(2[6-9])\s*(년|\.)\s*(\d{1,2})\s*월?/);
+    return m && +m[4] >= 1 && +m[4] <= 12 ? `${m[2]}년 ${+m[4]}월` : "";
+  }   // 3억 (만원)
+  const TENANT_RE = /세\s*(안고|끼고|낀)|(전세|월세|보증금)\s*[\d억천만원,.\s/]*\s*(안고|끼고|낀|승계)|임차인\s*승계|갭\s*투자|보증금\s*승계|임대\s*승계|세입자\s*(있|거주|승계)|임차인\s*(있|거주)|월세\s*(안고|끼고)/;
   const READY_RE = /입주\s*(가능|협의)|즉시\s*입주|즉입|바로\s*입주|공실|주인\s*거주|집주인\s*거주|이사\s*(날짜\s*)?협의|이사일\s*협의|입주일\s*협의/;
   let survey = lget("aw-survey", { links: {}, last: null });
   const saveSurvey = () => lset("aw-survey", survey);
@@ -997,7 +1003,7 @@ dialog#surveyDlg { max-height: 94vh; }
   // m.land's region list: 구 → 동, each with its map centre. The 구 codes are fixed (법정동 코드), so the
   // 시·도 names (「인천광역시」 or 「인천시」…) never need matching; the field names vary, so names and
   // coordinates are found by value
-  const GU_CODES = { "부평구": "2823700000", "연수구": "2818500000", "계양구": "2824500000", "남동구": "2820000000" };
+  const GU_CODES = { "부평구": "2823700000", "연수구": "2818500000", "계양구": "2824500000", "남동구": "2820000000", "미추홀구": "2817700000", "동구": "2814000000" };
   const strVals = o => Object.values(o || {}).filter(v => typeof v === "string");
   const coordOf = o => {
     const nums = Object.entries(o || {}).map(([k, v]) => [k, parseFloat(v)]).filter(([, v]) => isFinite(v));
@@ -1067,11 +1073,11 @@ dialog#surveyDlg { max-height: 94vh; }
       const text = [...f.descs].join(" / ");
       const tenant = TENANT_RE.test(text), ready = READY_RE.test(text), fl = floorOk(f.floor);
       const why = [];
-      if (f.area == null || f.area < p.area[0] || f.area > p.area[1]) why.push("면적");
+      if (f.area == null || !surveyAreas(p).some(([lo, hi]) => f.area >= lo && f.area <= hi)) why.push("면적");
       if (fl === false) why.push("1·2층/저층");
       if (tenant) why.push("세입자");
-      if (f.price == null || f.price > SURVEY_MAX) why.push("3억 초과");
-      return { ...f, text, tenant, ready, floorUnknown: fl === null, repair: repairOf(text), move: tenant ? "세안고" : ready ? "입주 가능" : "확인 필요", why, pass: !why.length };
+      if (f.price == null || f.price > surveyMax(p)) why.push("예산 초과");
+      return { ...f, text, tenant, ready, moveAt: moveDateOf(text), floorUnknown: fl === null, repair: repairOf(text), move: tenant ? "세안고" : ready ? "입주 가능" : "확인 필요", why, pass: !why.length };
     }).sort((a, b) => (a.price ?? 9e9) - (b.price ?? 9e9));
   }
 
@@ -1089,6 +1095,8 @@ dialog#surveyDlg { max-height: 94vh; }
           saveSurvey();
         }
         r.complex = link;
+        const twin = out.find(o => o.complex?.no === link.no);
+        if (twin) throw new Error(`네이버에서 「${twin.name}」과 같은 단지예요 (위 결과 참고)`);
         if (i) await sleep(1500 + Math.random() * 1000);
         const arts = await fetchFinList(link.no);
         r.total = arts.length;
@@ -1113,18 +1121,18 @@ dialog#surveyDlg { max-height: 94vh; }
   function surveyText(last) {
     const at = new Date(last.at);
     const L = [`[인천 후보 단지 매물 조사] ${at.getFullYear()}.${at.getMonth() + 1}.${at.getDate()} ${at.toTimeString().slice(0, 5)} 네이버 부동산 기준`,
-      `조건: 매매 · 전용 59㎡ 안팎(대림1차 76㎡) · 3억 이하 · 3층 이상 · 세안고 제외`, ""];
+      `조건: 매매 · 59㎡(84㎡는 예산 안일 때) · 구축 3.55억 · 준신축 4.19억 이하 · 3층 이상 · 세안고 제외`, ""];
     for (const r of last.results) {
       L.push(`■ ${r.name}${r.complex ? ` (네이버: ${r.complex.name})` : ""}`);
       L.push(`  ${trendText(presetOf(r.id))} | 호재: ${presetOf(r.id).plus || "확인 필요"}`);
       if (r.err) { L.push(`  확인 못 함: ${r.err}`, ""); continue; }
       const ok = r.rows.filter(x => x.pass);
       L.push(`  조건 충족 ${ok.length}집 / 매물 ${r.total}건`);
-      ok.forEach(x => L.push(`  · ${dongLabel(x.dong)} ${x.floor} ${won(x.price)} 전용 ${x.area?.toFixed(1)}㎡ | ${x.move} | ${x.repair} | ${shortText(x.text)}`));
+      ok.forEach(x => L.push(`  · ${dongLabel(x.dong)} ${x.floor} ${won(x.price)} 전용 ${x.area?.toFixed(1)}㎡ | ${x.move}${x.moveAt ? ` (${x.moveAt})` : ""} | ${x.repair} | ${shortText(x.text)}`));
       if (!ok.length) {
-        const ref = r.rows.filter(x => x.why.length === 1 && x.why[0] === "3억 초과" && x.ready).slice(0, 2);
-        ref.forEach(x => L.push(`  (참고) 3억 초과·입주 가능: ${dongLabel(x.dong)} ${x.floor} ${won(x.price)} | ${shortText(x.text)}`));
-        if (!ref.length) L.push("  (참고) 3억 초과 중 입주 가능 매물도 없어요");
+        const ref = r.rows.filter(x => x.why.length === 1 && x.why[0] === "예산 초과" && x.ready).slice(0, 2);
+        ref.forEach(x => L.push(`  (참고) 예산 초과·입주 가능: ${dongLabel(x.dong)} ${x.floor} ${won(x.price)} | ${shortText(x.text)}`));
+        if (!ref.length) L.push("  (참고) 예산 초과 중 입주 가능 매물도 없어요");
       }
       L.push("");
     }
@@ -1140,12 +1148,12 @@ dialog#surveyDlg { max-height: 94vh; }
     const head = `<tr><th>동</th><th>층</th><th>호가</th><th>전용</th><th>설명</th><th>입주</th><th>수리</th></tr>`;
     const row = x => `<tr class="${x.pass ? "" : "out"}"><td>${esc(dongLabel(x.dong))}</td><td>${esc(x.floor)}</td><td><b>${won(x.price)}</b></td><td>${x.area ? x.area.toFixed(1) : "-"}</td>
       <td>${esc(shortText(x.text))}${x.agents.size > 1 ? ` <span class="muted">(중개 ${x.agents.size}곳)</span>` : ""}${x.pass ? "" : `<div class="up tiny">제외: ${esc(x.why.join(", "))}</div>`}</td>
-      <td><span class="badge ${x.move === "입주 가능" ? "b-ok" : x.move === "세안고" ? "b-guess" : "b-back"}">${esc(x.move)}</span></td><td>${esc(x.repair)}</td></tr>`;
+      <td><span class="badge ${x.move === "입주 가능" ? "b-ok" : x.move === "세안고" ? "b-guess" : "b-back"}">${esc(x.move)}</span>${x.moveAt ? `<div class="tiny">${esc(x.moveAt)}</div>` : ""}</td><td>${esc(x.repair)}</td></tr>`;
     const ok = r.rows.filter(x => x.pass), out = r.rows.filter(x => !x.pass && !x.why.includes("면적"));
     let h = `<div class="tbl"><table>${head}${ok.map(row).join("") || `<tr><td colspan="7" class="muted">조건을 모두 채운 매물이 없어요</td></tr>`}</table></div>`;
     if (!ok.length) {
-      const ref = r.rows.filter(x => x.why.length === 1 && x.why[0] === "3억 초과" && x.ready).slice(0, 2);
-      if (ref.length) h += `<div class="small" style="margin-top:6px"><b>참고 · 3억 초과지만 입주 가능</b></div><div class="tbl"><table>${ref.map(row).join("")}</table></div>`;
+      const ref = r.rows.filter(x => x.why.length === 1 && x.why[0] === "예산 초과" && x.ready).slice(0, 2);
+      if (ref.length) h += `<div class="small" style="margin-top:6px"><b>참고 · 예산 초과지만 입주 가능</b></div><div class="tbl"><table>${ref.map(row).join("")}</table></div>`;
     }
     if (out.length) h += `<details class="small" style="margin-top:6px"><summary>제외된 같은 면적 매물 ${out.length}집 (이유와 함께)</summary><div class="tbl"><table>${head}${out.map(row).join("")}</table></div></details>`;
     return h;
@@ -1153,7 +1161,7 @@ dialog#surveyDlg { max-height: 94vh; }
 
   function renderSurvey() {
     const b = $("#surveyBody"), last = survey.last;
-    let h = `<div class="small muted">인천 후보 ${SURVEY_PRESETS.length}곳 · 매매 · 전용 59㎡ 안팎(대림1차 76㎡) · 3억 이하 · 3층 이상 · 세안고 제외 · 입주 가능 우선</div>
+    let h = `<div class="small muted">인천 후보 ${SURVEY_PRESETS.length}곳 · 매매 · 59㎡(84㎡는 예산 안일 때) · 구축 3.55억 · 준신축 4.19억 이하 · 3층 이상 · 세안고 제외 · 입주 가능 우선</div>
       <div class="btns" style="margin:10px 0"><button class="btn" id="surveyRun">${last ? "다시 조사하기" : "조사하기"}</button>
       ${last ? `<button class="btn ghost" id="surveyShare">결과 공유</button>` : ""}</div><div class="small" id="surveyStep"></div>`;
     if (!native) h += appNote();
@@ -1245,7 +1253,7 @@ dialog#surveyDlg { max-height: 94vh; }
       <label class="field">화면 밝기
         <select id="themeSel">${[["light", "밝게"], ["dark", "어둡게"], ["auto", "폰 설정 따라"]].map(([v, l]) => `<option value="${v}" ${(lget("aw-theme", "light")) === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <h4 style="margin:20px 0 2px">자료</h4>
-      <div class="small muted">실거래 ${esc(DATA.tradesUpdated || "받지 않음")} · 블로그 ${esc(DATA.blogUpdated || "-")} · 화면 버전 948979b3f2</div>
+      <div class="small muted">실거래 ${esc(DATA.tradesUpdated || "받지 않음")} · 블로그 ${esc(DATA.blogUpdated || "-")} · 화면 버전 e26bb49624</div>
       ${DATA.otherNames && DATA.otherNames.length ? `<details class="small"><summary>반송동의 다른 단지 이름 (실거래)</summary><div class="tiny muted">우리 단지가 여기 있으면 apt/data/complexes.json의 molit 패턴을 고쳐야 해요: ${DATA.otherNames.map(esc).join(", ")}</div></details>` : ""}
       <p class="tiny muted" style="margin-top:16px">네이버 부동산 매물은 이 폰이 사람이 보는 정도로 천천히 읽고, 어디에도 올리지 않아요. 거래 추정은 추정일 뿐이에요.</p>`;
     b.querySelectorAll("[data-unlink]").forEach(x => x.addEventListener("click", () => { delete cfg.links[x.dataset.unlink]; saveCfg(); renderSettings(); renderAll(); }));
@@ -1483,7 +1491,7 @@ dialog#surveyDlg { max-height: 94vh; }
   async function freshPage() {
     try {
       const v = (await (await fetch(`version.txt?t=${Date.now()}`, { cache: "no-store" })).text()).trim();
-      if (v && v !== "948979b3f2" && /^[0-9a-f]{6,}$/.test(v) && new URLSearchParams(location.search).get("v") !== v) {
+      if (v && v !== "e26bb49624" && /^[0-9a-f]{6,}$/.test(v) && new URLSearchParams(location.search).get("v") !== v) {
         location.replace(`index.html?v=${v}${location.hash}`);
         return true;
       }
