@@ -25,12 +25,14 @@ jobs:
                   it = root.findall(".//item"); out += it
                   if page * 1000 >= int(root.findtext(".//totalCount") or 0) or not it: return out
                   page += 1
-          for code in ["28110", "28140", "28115", "28145", "28150", "28155", "28160", "28116", "28141"]:
+          for code in ["28120", "28125", "28130", "28135", "28165", "28170", "28112", "28114", "28118", "28121"]:
               it = items(code, "202610")
               dongs = sorted({f.text(i, "umdNm") for i in it})
               print("PROBE", code, len(it), " ".join(dongs[:30]))
           rows = {}
-          for code in ["28110", "28140", "28150", "28145"]:
+          hit = [c for c in ["28120", "28125", "28130", "28135", "28165", "28170", "28112", "28114", "28118", "28121"] if any(f.text(i, "umdNm") == "송림동" for i in items(c, "202610"))]
+          print("HIT", hit)
+          for code in hit[:1]:
               for y in (2023, 2024, 2025, 2026):
                   for m in range(1, 13):
                       for i in items(code, f"{y}{m:02d}"):
