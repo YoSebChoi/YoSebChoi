@@ -205,7 +205,8 @@ const browser = await chromium.launch();
           const list = (regions[u.searchParams.get("cortarNo")] || []).map(([c, n]) => ({ cortarNo: c, cortarName: n, centerLon: 126.73, centerLat: 37.49 }));
           return { status: 200, body: JSON.stringify({ result: { list } }) };
         }
-        if (u.pathname.includes("complexList")) return { status: 200, body: JSON.stringify({ result: names.map((n, i) => ({ hscpNo: String(500 + i), hscpNm: n })) }) };
+        // 간석신동아파밀리에는 처음엔 안 보이다가 (20곳 한도) 「못 찾은 단지만 다시」 때 보여요
+        if (u.pathname.includes("complexList")) return { status: 200, body: JSON.stringify({ result: names.map((n, i) => ({ hscpNo: String(500 + i), hscpNm: n })).filter(x => !(window.__hide && x.hscpNm.includes("파밀리에"))) }) };
         return { status: 200, body: "<html></html>" };
       },
       async request({ body }) {
@@ -217,6 +218,7 @@ const browser = await chromium.launch();
       },
       async schedule() {}, async collect() { return { snapshots: [] }; }, async daily() { return {}; },
     };
+    window.__hide = true;
     window.Capacitor = { isNativePlatform: () => true, Plugins: { AptNet, App: { addListener() {}, getInfo: async () => ({ build: "999" }) } } };
   });
   await page.goto("http://localhost:8766/apt/", { waitUntil: "networkidle" });
@@ -224,7 +226,13 @@ const browser = await chromium.launch();
   await page.click("#openSurvey");
   await page.click("#surveyRun");
   await page.waitForSelector("#surveyShare", { timeout: 180000 }).catch(() => {});
+  const missing = await page.evaluate(() => JSON.parse(localStorage.getItem("aw-survey")).last.results.filter(r => r.err).map(r => r.id));
+  if (missing.join() !== "ganseok_sd") fail.push("survey: expected only 간석신동아파밀리에 missing first, got " + missing.join());
+  await page.evaluate(() => { window.__hide = false; });
+  await page.click("#surveyRedo");
+  await page.waitForFunction(() => !document.querySelector("#surveyRedo") && document.querySelector("#surveyShare"), null, { timeout: 180000 }).catch(() => {});
   const last = await page.evaluate(() => JSON.parse(localStorage.getItem("aw-survey")).last);
+  if (last && (last.results.some(r => r.err) || !last.redoneAt)) fail.push("survey: 못 찾은 단지만 다시 did not fix it: " + last.results.filter(r => r.err).map(r => r.name + " " + r.err).join(" / "));
   if (!last || last.results.length !== 19) fail.push("survey: no report for the 19 complexes: " + (last ? last.results.length : "none"));
   else {
     const errs = last.results.filter(r => r.err);
