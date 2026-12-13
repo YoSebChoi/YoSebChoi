@@ -1025,14 +1025,25 @@ dialog#surveyDlg { max-height: 94vh; }
     }
     const c = coordOf(node);
     if (!c) throw new Error(`「${path.at(-1)}」의 위치가 답에 없어요 (${shapeOf(node)})`);
-    return c;
+    return { ...c, code };
+  }
+
+  // 동 전체 단지 목록 (지도 칸의 20곳 한도나 매물 없는 단지 빠짐이 없어요)
+  async function dongComplexes(code) {
+    try {
+      const j = await netJson(`https://m.land.naver.com/complex/ajax/complexListByCortarNo?cortarNo=${code}`);
+      const list = Array.isArray(j?.result) ? j.result : (j?.result?.list || j?.list || j?.complexList || []);
+      return list.map(x => ({ no: String(x.hscpNo || x.complexNo || ""), name: x.hscpNm || x.complexName || "", hh: x.totHsehCnt || x.totalHouseholdCount || null }))
+        .filter(x => x.no && x.name);
+    } catch (e) { return []; }
   }
 
   // the complex in its 동: the 동's map box, then smaller boxes when Naver's 20-complex cap hides it
   async function findSurveyComplex(p) {
     const c = await regionCenter(p.region), re = new RegExp(p.match), seen = new Map();
     const look = list => { list.forEach(f => seen.set(f.no, f)); return [...seen.values()].filter(f => re.test(f.name.replace(/\s+/g, ""))); };
-    let hits = look(await discoverBox(c, 0.01));
+    let hits = c.code ? look(await dongComplexes(c.code)) : [];
+    if (!hits.length) { await sleep(700 + Math.random() * 500); hits = look(await discoverBox(c, 0.01)); }
     for (const dy of [0, -0.006, 0.006]) for (const dx of [0, -0.006, 0.006]) {
       if (hits.length) break;
       await sleep(900 + Math.random() * 700);
