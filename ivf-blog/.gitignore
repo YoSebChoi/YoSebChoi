@@ -2,3 +2,4 @@
 __pycache__/
 results/my_hcg_report.html
 results/my_summary_report.html
+data/sex_week.csv

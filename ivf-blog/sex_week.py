@@ -87,7 +87,8 @@ def collect():
         u, (ids, d, qw) = x
         try:
             r = judge(ids[0], ids[1], d, qw)
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            print("판정 실패", u, type(e).__name__, e, flush=True)
             return None
         return {"url": u, "postdate": d, **r} if r else None
     with ThreadPoolExecutor(8) as ex:
